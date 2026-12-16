@@ -1,0 +1,14 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { ensureBootstrap } from "@/lib/bootstrap";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  await ensureBootstrap();
+  const user = await getSession();
+  if (!user) {
+    return NextResponse.json({ user: null }, { status: 401 });
+  }
+  return NextResponse.json({ user });
+}

@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(cuid())
+  name            String
+  email           String         @unique
+  phone           String?
+  role            String         @default("CUSTOMER") // "CUSTOMER" | "ADMIN"
+  passwordHash    String
+  alamId          String?
+  isFavorite      Boolean        @default(false)
+  isBlacklisted   Boolean        @default(false)
+  blacklistReason String?
+  createdAt       DateTime       @default(now())
+  orders          Order[]
+  ratings         Rating[]
+  notifications   Notification[]
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  sortOrder Int        @default(0)
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id          String            @id @default(cuid())
+  categoryId  String
+  category    Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  basePrice   Float
+  imagePath   String?
+  isAvailable Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  variants    MenuItemVariant[]
+  ratings     Rating[]
+}
+
+model MenuItemVariant {
+  id         String   @id @default(cuid())
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  label      String
+  price      Float
+}
+
+model Order {
+  id                    String       @id @default(cuid())
+  customerId            String
+  customer              User         @relation(fields: [customerId], references: [id])
+  customerNameSnapshot  String
+  alamIdSnapshot        String
+  status                String       // AWAITING_PAYMENT_REVIEW | PAYMENT_REJECTED | ACCEPTED | TIME_CHANGE_PROPOSED | PREPARING | READY_FOR_PICKUP | COMPLETED | CANCELLED
+  customerNote          String?
+  adminNote             String?
+  proposedPickupTime    DateTime
+  approvedPickupTime    DateTime?
+  paymentScreenshotPath String?
+  total                 Float
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  items                 OrderItem[]
+  events                OrderEvent[]
+  ratings               Rating[]
+}
+
+model OrderItem {
+  id                   String  @id @default(cuid())
+  orderId              String
+  order                Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId           String
+  variantId            String?
+  quantity             Int
+  unitPrice            Float
+  itemNameSnapshot     String
+  variantLabelSnapshot String?
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  note      String?
+  actorRole String   // "CUSTOMER" | "ADMIN"
+  createdAt DateTime @default(now())
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  stars      Int
+  reviewText String?
+  isHidden   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([orderId, menuItemId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String?
+  type      String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model UploadAsset {
+  filename    String   @id
+  contentType String
+  size        Int
+  createdAt   DateTime @default(now())
+}

@@ -1,0 +1,531 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  FileDown,
+  Search,
+  Star,
+  ClipboardList,
+  Clock,
+  ExternalLink,
+  Award,
+} from "lucide-react";
+import { ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "@/lib/constants";
+import { StorageCleanupBanner } from "@/components/StorageCleanupBanner";
+import { PdfReportDialog } from "@/components/PdfReportDialog";
+import { AdminOrderActions } from "@/components/AdminOrderActions";
+import { StatusBadge } from "@/components/StatusBadge";
+import { UploadedImage } from "@/components/UploadedImage";
+import { Lightbox } from "@/components/Lightbox";
+import { EmptyState } from "@/components/EmptyState";
+import { RefreshStatusBar } from "@/components/RefreshStatusBar";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
+
+interface OrderItemRow {
+  id: string;
+  quantity: number;
+  unitPrice: number;
+  itemNameSnapshot: string;
+  variantLabelSnapshot: string | null;
+}
+
+interface OrderRow {
+  id: string;
+  status: string;
+  customerNameSnapshot: string;
+  alamIdSnapshot: string;
+  customerNote: string | null;
+  adminNote: string | null;
+  proposedPickupTime: string;
+  approvedPickupTime: string | null;
+  paymentScreenshotPath: string | null;
+  total: number;
+  createdAt: string;
+  items: OrderItemRow[];
+  customer: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    isFavorite: boolean;
+    isBlacklisted: boolean;
+  };
+}
+
+interface SummaryData {
+  awaitingReview: number;
+  inProgress: number;
+  readyForPickup: number;
+  todayRevenue: number;
+  topRatedItem: {
+    id: string;
+    name: string;
+    averageStars: number | null;
+    ratingCount: number;
+  } | null;
+}
+
+interface LeaderboardItem {
+  id: string;
+  name: string;
+  basePrice: number;
+  averageStars: number | null;
+  ratingCount: number;
+}
+
+interface CustomerOption {
+  id: string;
+  name: string;
+  email: string;
+  alamId: string | null;
+  isFavorite: boolean;
+}
+
+const ALL_STATUSES = Object.values(ORDER_STATUS);
+
+export default function AdminDashboardPage() {
+  const [loading, setLoading] = useState(true);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [summary, setSummary] = useState<SummaryData>({
+    awaitingReview: 0,
+    inProgress: 0,
+    readyForPickup: 0,
+    todayRevenue: 0,
+    topRatedItem: null,
+  });
+  const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
+  const [settings, setSettings] = useState({
+    refreshIntervalSec: 10,
+    dataRetentionDays: 7,
+    nextCleanupAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
+  });
+
+  // Filters
+  const [selectedStatuses, setSelectedStatuses] = useState<OrderStatus[]>([]);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [customerFilter, setCustomerFilter] = useState("all");
+  const [search, setSearch] = useState("");
+
+  // Dialogs
+  const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [lightboxPath, setLightboxPath] = useState<string | null>(null);
+
+  const fetchDashboard = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (selectedStatuses.length > 0) {
+      params.set("statuses", selectedStatuses.join(","));
+    }
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
+    if (customerFilter !== "all") params.set("customer", customerFilter);
+    if (search.trim()) params.set("q", search.trim());
+
+    const res = await fetch(`/api/admin/orders?${params.toString()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    setOrders(data.orders ?? []);
+    if (data.summary) setSummary(data.summary);
+    if (data.leaderboard) setLeaderboard(data.leaderboard);
+    if (data.customers) setCustomers(data.customers);
+    if (data.settings) {
+      setSettings(data.settings);
+      return data.settings.refreshIntervalSec;
+    }
+  }, [selectedStatuses, fromDate, toDate, customerFilter, search]);
+
+  useEffect(() => {
+    fetchDashboard().finally(() => setLoading(false));
+  }, [fetchDashboard]);
+
+  const { lastUpdated, isRefreshing, isPaused, refreshNow } = useAutoRefresh({
+    onRefresh: fetchDashboard,
+    intervalSec: settings.refreshIntervalSec,
+  });
+
+  const toggleStatusFilter = (st: OrderStatus) => {
+    setSelectedStatuses((prev) =>
+      prev.includes(st) ? prev.filter((s) => s !== st) : [...prev, st]
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* a) Storage Cleanup Banner (top of page, full-width) */}
+      <StorageCleanupBanner
+        nextCleanupAt={settings.nextCleanupAt}
+        dataRetentionDays={settings.dataRetentionDays}
+        onOpenPdfDialog={() => setPdfDialogOpen(true)}
+        onCleanupComplete={fetchDashboard}
+      />
+
+      {/* Header + Auto-refresh + Generate PDF Report */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">Admin Order Queue</h1>
+          <p className="text-sm text-stone-500">
+            Review payment screenshots, manage pickup times, and fulfill live orders.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <RefreshStatusBar
+            lastUpdated={lastUpdated}
+            isRefreshing={isRefreshing}
+            isPaused={isPaused}
+            intervalSec={settings.refreshIntervalSec}
+            onRefreshNow={refreshNow}
+          />
+          <button
+            type="button"
+            onClick={() => setPdfDialogOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-amber-800"
+          >
+            <FileDown className="h-4 w-4" />
+            Generate PDF Report
+          </button>
+        </div>
+      </div>
+
+      {/* b) Summary cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+            Awaiting Review
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-amber-950">
+            {summary.awaitingReview}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800">
+            In Progress
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-indigo-950">
+            {summary.inProgress}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+            Ready for Pickup
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-emerald-950">
+            {summary.readyForPickup}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-stone-200 bg-white p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            Today&apos;s Revenue
+          </p>
+          <p className="mt-1 font-mono text-2xl font-extrabold text-stone-900">
+            ${summary.todayRevenue.toFixed(2)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-stone-200 bg-white p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            Top-Rated Item
+          </p>
+          {summary.topRatedItem ? (
+            <div className="mt-1">
+              <p className="truncate text-sm font-bold text-stone-900">
+                {summary.topRatedItem.name}
+              </p>
+              <p className="text-xs text-amber-700 font-semibold">
+                {summary.topRatedItem.averageStars?.toFixed(1)} ★ (
+                {summary.topRatedItem.ratingCount})
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-stone-400">No ratings yet</p>
+          )}
+        </div>
+      </div>
+
+      {/* Best / Most Popular Leaderboard (§10) */}
+      {leaderboard.length > 0 ? (
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+          <div className="mb-3 flex items-center gap-2">
+            <Award className="h-4 w-4 text-amber-700" />
+            <h2 className="text-sm font-bold text-stone-900">
+              Best / Most Popular Items
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {leaderboard.map((item, idx) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-700 font-bold text-white">
+                  #{idx + 1}
+                </span>
+                <div>
+                  <p className="font-semibold text-stone-900">{item.name}</p>
+                  <p className="text-amber-800">
+                    {item.averageStars?.toFixed(1)} ★ ({item.ratingCount} ratings)
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* d) Live order queue filters */}
+      <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-4">
+        <div className="grid gap-3 md:grid-cols-4">
+          <div className="relative md:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by customer Name, ALAM ID, email, or order #..."
+              className="w-full rounded-xl border border-stone-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-amber-700"
+            />
+          </div>
+
+          <select
+            value={customerFilter}
+            onChange={(e) => setCustomerFilter(e.target.value)}
+            className="rounded-xl border border-stone-300 px-3 py-2 text-sm"
+          >
+            <option value="all">All Customers</option>
+            <option value="favorites">Favorite Customers</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.alamId || c.email})
+              </option>
+            ))}
+          </select>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="From date"
+              className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+            />
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              aria-label="To date"
+              className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs font-semibold text-stone-500">Status:</span>
+          {ALL_STATUSES.map((st) => {
+            const active = selectedStatuses.includes(st);
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => toggleStatusFilter(st)}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  active
+                    ? "border-amber-700 bg-amber-100 text-amber-900"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {ORDER_STATUS_LABELS[st]}
+              </button>
+            );
+          })}
+          {(selectedStatuses.length > 0 ||
+            fromDate ||
+            toDate ||
+            customerFilter !== "all" ||
+            search) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStatuses([]);
+                setFromDate("");
+                setToDate("");
+                setCustomerFilter("all");
+                setSearch("");
+              }}
+              className="ml-2 text-xs font-semibold text-amber-700 hover:underline"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Live Order Queue Cards */}
+      {loading ? (
+        <div className="py-12 text-center text-sm text-stone-500">
+          Loading order queue...
+        </div>
+      ) : orders.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="No orders match your filters"
+          description="Incoming customer orders with payment screenshots will appear here automatically."
+        />
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <article
+              key={order.id}
+              className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs"
+            >
+              <div className="grid gap-5 lg:grid-cols-12">
+                {/* Left / Main Order Details */}
+                <div className="space-y-3 lg:col-span-9">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                        <span className="font-mono font-bold text-stone-700">
+                          #{order.id.slice(-8)}
+                        </span>
+                        <span>·</span>
+                        <span>Account: {order.customer.name}</span>
+                        {order.customer.isFavorite ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                            Favorite
+                          </span>
+                        ) : null}
+                        <span>·</span>
+                        <span>{new Date(order.createdAt).toLocaleString()}</span>
+                      </div>
+
+                      {/* §8.1 Customer entered Name + ALAM ID (big, right under account name) */}
+                      <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                        <h3 className="text-lg font-extrabold text-stone-900">
+                          {order.customerNameSnapshot}
+                        </h3>
+                        <span className="rounded-lg bg-stone-900 px-2.5 py-0.5 font-mono text-sm font-bold text-white">
+                          ALAM ID: {order.alamIdSnapshot}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={order.status} />
+                      <span className="font-mono text-lg font-extrabold text-amber-800">
+                        ${order.total.toFixed(2)}
+                      </span>
+                      <Link
+                        href={`/admin/orders/${order.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        Detail <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Items & totals */}
+                  <div className="rounded-xl bg-stone-50 p-3 text-sm">
+                    <ul className="space-y-1">
+                      {order.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between text-stone-800"
+                        >
+                          <span>
+                            <span className="font-semibold">{item.quantity}×</span>{" "}
+                            {item.itemNameSnapshot}
+                            {item.variantLabelSnapshot ? (
+                              <span className="text-xs text-stone-500">
+                                {" "}
+                                ({item.variantLabelSnapshot})
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="font-mono text-xs font-semibold">
+                            ${(item.unitPrice * item.quantity).toFixed(2)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Pickup times & notes */}
+                  <div className="flex flex-wrap gap-4 text-xs text-stone-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-stone-800">
+                      <Clock className="h-3.5 w-3.5 text-amber-700" />
+                      Proposed Pickup:{" "}
+                      {new Date(order.proposedPickupTime).toLocaleString()}
+                    </span>
+                    {order.approvedPickupTime ? (
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                        Approved / Suggested:{" "}
+                        {new Date(order.approvedPickupTime).toLocaleString()}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {order.customerNote ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                      <span className="font-bold">Customer Note: </span>
+                      {order.customerNote}
+                    </div>
+                  ) : null}
+
+                  {order.adminNote ? (
+                    <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">
+                      <span className="font-bold">Admin Note: </span>
+                      {order.adminNote}
+                    </div>
+                  ) : null}
+
+                  <div className="pt-1">
+                    <AdminOrderActions order={order} onUpdated={fetchDashboard} />
+                  </div>
+                </div>
+
+                {/* Right: Payment screenshot */}
+                <div className="lg:col-span-3">
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                    Payment Screenshot
+                  </p>
+                  <UploadedImage
+                    path={order.paymentScreenshotPath}
+                    alt={`Payment for ${order.customerNameSnapshot}`}
+                    label="No screenshot"
+                    className="h-40 w-full"
+                    imgClassName="h-full w-full object-contain bg-stone-50"
+                    onClick={
+                      order.paymentScreenshotPath
+                        ? () => setLightboxPath(order.paymentScreenshotPath)
+                        : undefined
+                    }
+                  />
+                  {order.paymentScreenshotPath ? (
+                    <p className="mt-1 text-center text-[11px] text-stone-400">
+                      Click to zoom
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <PdfReportDialog
+        isOpen={pdfDialogOpen}
+        onClose={() => setPdfDialogOpen(false)}
+        customers={customers}
+      />
+
+      <Lightbox
+        isOpen={Boolean(lightboxPath)}
+        path={lightboxPath}
+        onClose={() => setLightboxPath(null)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,9 @@
+node_modules
+.next
+prisma/*.db
+prisma/*.db-*
+public/uploads/*
+!public/uploads/.gitkeep
+.env
+.git
+*.tsbuildinfo
