@@ -12,6 +12,11 @@ export async function POST(request: NextRequest) {
     }
 
     const purpose = request.nextUrl.searchParams.get("purpose") || "payment";
+    const allowedPurposes = ["payment", "refund_qr", "qr", "menu"];
+    if (!allowedPurposes.includes(purpose)) {
+      return NextResponse.json({ error: "Invalid upload purpose." }, { status: 400 });
+    }
+
     if ((purpose === "qr" || purpose === "menu") && session.role !== "ADMIN") {
       return NextResponse.json(
         { error: "Only administrators can upload cafe QR codes or menu photos." },

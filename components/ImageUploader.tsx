@@ -10,7 +10,7 @@ import { useToast } from "./ToastProvider";
 interface ImageUploaderProps {
   value: string | null | undefined;
   onChange: (newPath: string | null) => void;
-  purpose: "qr" | "menu" | "payment";
+  purpose: "qr" | "menu" | "payment" | "refund_qr";
   label?: string;
   helperText?: string;
   className?: string;

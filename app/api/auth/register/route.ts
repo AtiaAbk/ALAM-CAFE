@@ -25,10 +25,19 @@ export async function POST(request: NextRequest) {
     const email = emailCheck.value;
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
+    const confirmPassword =
+      typeof body?.confirmPassword === "string" ? body.confirmPassword : "";
 
     if (password.length < 6) {
       return NextResponse.json(
         { error: "Password must be at least 6 characters." },
+        { status: 400 }
+      );
+    }
+
+    if (password !== confirmPassword) {
+      return NextResponse.json(
+        { error: "Passwords do not match." },
         { status: 400 }
       );
     }
@@ -68,6 +77,7 @@ export async function POST(request: NextRequest) {
           phone: user.phone,
           role: "CUSTOMER",
           alamId: user.alamId,
+          refundQrPath: user.refundQrPath,
           isFavorite: user.isFavorite,
           isBlacklisted: user.isBlacklisted,
           blacklistReason: user.blacklistReason,

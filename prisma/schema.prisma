@@ -10,20 +10,23 @@ datasource db {
 }
 
 model User {
-  id              String         @id @default(cuid())
-  name            String
-  email           String         @unique
-  phone           String?
-  role            String         @default("CUSTOMER") // "CUSTOMER" | "ADMIN"
-  passwordHash    String
-  alamId          String?
-  isFavorite      Boolean        @default(false)
-  isBlacklisted   Boolean        @default(false)
-  blacklistReason String?
-  createdAt       DateTime       @default(now())
-  orders          Order[]
-  ratings         Rating[]
-  notifications   Notification[]
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  phone              String?
+  role               String              @default("CUSTOMER") // "CUSTOMER" | "ADMIN"
+  passwordHash       String
+  alamId             String?
+  refundQrPath       String?
+  isFavorite         Boolean             @default(false)
+  isBlacklisted      Boolean             @default(false)
+  blacklistReason    String?
+  createdAt          DateTime            @default(now())
+  orders             Order[]
+  ratings            Rating[]
+  notifications      Notification[]
+  passwordResetCodes PasswordResetCode[]
+  bellRings          CustomerBellRing[]
 }
 
 model Category {
@@ -134,4 +137,26 @@ model UploadAsset {
   contentType String
   size        Int
   createdAt   DateTime @default(now())
+}
+
+model PasswordResetCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model CustomerBellRing {
+  id             String    @id @default(cuid())
+  customerId     String
+  customer       User      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderId        String?
+  note           String?
+  acknowledgedAt DateTime?
+  createdAt      DateTime  @default(now())
 }

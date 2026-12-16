@@ -17,6 +17,7 @@ export interface SessionUser {
   phone: string | null;
   role: "CUSTOMER" | "ADMIN";
   alamId: string | null;
+  refundQrPath: string | null;
   isFavorite: boolean;
   isBlacklisted: boolean;
   blacklistReason: string | null;
@@ -81,6 +82,7 @@ export async function getSession(): Promise<SessionUser | null> {
       phone: true,
       role: true,
       alamId: true,
+      refundQrPath: true,
       isFavorite: true,
       isBlacklisted: true,
       blacklistReason: true,

@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
+import { formatCurrency } from "@/lib/constants";
 
 interface OrderListItem {
   id: string;
@@ -131,7 +132,7 @@ export default function CustomerOrdersPage() {
 
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-base font-bold text-stone-900">
-                    ${order.total.toFixed(2)}
+                    {formatCurrency(order.total)}
                   </span>
                   <ChevronRight className="h-5 w-5 text-stone-400" />
                 </div>

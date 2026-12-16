@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useToast } from "@/components/ToastProvider";
 import { useAutoRefresh, useInteractionLock } from "@/lib/useAutoRefresh";
+import { formatCurrency } from "@/lib/constants";
 
 interface Variant {
   id?: string;
@@ -437,7 +438,7 @@ export default function AdminMenuPage() {
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="font-semibold text-stone-900">{item.name}</h3>
                             <span className="font-mono text-sm font-bold text-amber-800">
-                              ${item.basePrice.toFixed(2)}
+                              {formatCurrency(item.basePrice)}
                             </span>
                           </div>
                           {item.description ? (
@@ -452,7 +453,7 @@ export default function AdminMenuPage() {
                                   key={v.id ?? vi}
                                   className="rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-medium text-stone-700"
                                 >
-                                  {v.label}: ${v.price.toFixed(2)}
+                                  {v.label}: {formatCurrency(v.price)}
                                 </span>
                               ))}
                             </div>
@@ -564,7 +565,7 @@ export default function AdminMenuPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Base Price ($)
+                    Base Price (RM)
                   </label>
                   <input
                     type="number"

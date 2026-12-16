@@ -21,6 +21,7 @@ import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useToast } from "@/components/ToastProvider";
 import { markUserInteraction, useAutoRefresh } from "@/lib/useAutoRefresh";
 import { validatePickupTimeWithinHours } from "@/lib/validation";
+import { CUSTOMER_CANCEL_WINDOW_MS, formatCurrency } from "@/lib/constants";
 
 interface OrderItemRow {
   id: string;
@@ -99,10 +100,11 @@ export default function CustomerOrderDetailPage() {
   const [newPickupTime, setNewPickupTime] = useState("10:00");
   const [submittingTimeAction, setSubmittingTimeAction] = useState(false);
 
-  // Cancel dialog
+  // Cancel dialog & 5-minute countdown timer
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Rating drafts keyed by menuItemId (preserved across polls)
   const [ratingDrafts, setRatingDrafts] = useState<
@@ -149,6 +151,22 @@ export default function CustomerOrderDetailPage() {
   useEffect(() => {
     fetchOrder().finally(() => setLoading(false));
   }, [fetchOrder]);
+
+  useEffect(() => {
+    if (!order) return;
+    const createdMs = new Date(order.createdAt).getTime();
+    const expiresAtMs = createdMs + CUSTOMER_CANCEL_WINDOW_MS;
+    if (Date.now() >= expiresAtMs) return;
+
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= expiresAtMs) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [order]);
 
   const { lastUpdated, isRefreshing, isPaused, refreshNow } = useAutoRefresh({
     onRefresh: fetchOrder,
@@ -327,12 +345,19 @@ export default function CustomerOrderDetailPage() {
     );
   }
 
-  const canCustomerCancel = [
+  const isCancellableStatus = [
     "AWAITING_PAYMENT_REVIEW",
     "PAYMENT_REJECTED",
     "ACCEPTED",
     "TIME_CHANGE_PROPOSED",
   ].includes(order.status);
+  const remainingCancelMs = Math.max(
+    0,
+    CUSTOMER_CANCEL_WINDOW_MS - (nowMs - new Date(order.createdAt).getTime())
+  );
+  const canCustomerCancel = isCancellableStatus && remainingCancelMs > 0;
+  const remainingSec = Math.ceil(remainingCancelMs / 1000);
+  const countdownText = `${Math.floor(remainingSec / 60)}:${String(remainingSec % 60).padStart(2, "0")}`;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -559,18 +584,18 @@ export default function CustomerOrderDetailPage() {
                       </span>
                     ) : null}
                     <p className="text-xs text-stone-500">
-                      ${item.unitPrice.toFixed(2)} each
+                      {formatCurrency(item.unitPrice)} each
                     </p>
                   </div>
                   <span className="font-mono font-semibold text-stone-900">
-                    ${(item.unitPrice * item.quantity).toFixed(2)}
+                    {formatCurrency(item.unitPrice * item.quantity)}
                   </span>
                 </div>
               ))}
               <div className="flex items-center justify-between pt-3 text-base font-bold text-stone-900">
                 <span>Total</span>
                 <span className="font-mono text-amber-800">
-                  ${order.total.toFixed(2)}
+                  {formatCurrency(order.total)}
                 </span>
               </div>
             </div>
@@ -593,19 +618,30 @@ export default function CustomerOrderDetailPage() {
               </div>
             ) : null}
 
-            {canCustomerCancel ? (
+            {isCancellableStatus ? (
               <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCancelReason("");
-                    setCancelOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Cancel Order
-                </button>
+                {canCustomerCancel ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelReason("");
+                        setCancelOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Cancel Order ({countdownText} left)
+                    </button>
+                    <span className="text-xs text-stone-500">
+                      Orders can only be cancelled within 5 minutes of placement.
+                    </span>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-500">
+                    Cancellation window expired (available only within 5 minutes of placing the order).
+                  </p>
+                )}
               </div>
             ) : null}
           </section>

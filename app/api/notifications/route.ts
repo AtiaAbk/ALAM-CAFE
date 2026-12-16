@@ -57,3 +57,28 @@ export async function PATCH(request: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(request: NextRequest) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const id = typeof body?.id === "string" ? body.id : null;
+  const clearRead = body?.clearRead === true;
+
+  if (clearRead) {
+    await prisma.notification.deleteMany({
+      where: { userId: session.id, isRead: true },
+    });
+  } else if (id) {
+    await prisma.notification.deleteMany({
+      where: { id, userId: session.id, isRead: true },
+    });
+  } else {
+    return NextResponse.json({ error: "Provide id or clearRead: true" }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

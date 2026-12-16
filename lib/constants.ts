@@ -84,6 +84,16 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   notifySound: "true",
 };
 
+export const CURRENCY_SYMBOL = "RM";
+
+export function formatCurrency(amount: number | null | undefined): string {
+  const numeric = typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
+  return `${CURRENCY_SYMBOL} ${numeric.toFixed(2)}`;
+}
+
+export const CUSTOMER_CANCEL_WINDOW_MINUTES = 5;
+export const CUSTOMER_CANCEL_WINDOW_MS = CUSTOMER_CANCEL_WINDOW_MINUTES * 60 * 1000;
+
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/png",

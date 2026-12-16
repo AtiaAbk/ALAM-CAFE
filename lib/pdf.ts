@@ -1,5 +1,5 @@
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
-import { ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "./constants";
+import { formatCurrency, ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "./constants";
 import { readUploadedFile } from "./uploads";
 import { sanitizeForPdf } from "./validation";
 
@@ -100,7 +100,7 @@ function formatTimestampToSecond(date: Date | string): string {
 }
 
 function formatMoney(amount: number): string {
-  return `$${Number(amount || 0).toFixed(2)}`;
+  return formatCurrency(amount);
 }
 
 function isPngBytes(buf: Uint8Array): boolean {

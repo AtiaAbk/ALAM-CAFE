@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
         phone: user.phone,
         role,
         alamId: user.alamId,
+        refundQrPath: user.refundQrPath,
         isFavorite: user.isFavorite,
         isBlacklisted: user.isBlacklisted,
         blacklistReason: user.blacklistReason,

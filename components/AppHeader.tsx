@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Coffee, LogOut, ShoppingBag, Menu as MenuIcon, X } from "lucide-react";
+import { Coffee, LogOut, ShoppingBag, Menu as MenuIcon, X, BellRing } from "lucide-react";
 import { CART_UPDATED_EVENT, getCartCount, readCart } from "@/lib/cart";
 import { NotificationBell } from "./NotificationBell";
+import { useToast } from "./ToastProvider";
 
 export interface HeaderUser {
   id: string;
@@ -26,9 +27,11 @@ export function AppHeader({
   refreshIntervalSec = 10,
 }: AppHeaderProps) {
   const pathname = usePathname();
+  const { addToast } = useToast();
   const [currentUser, setCurrentUser] = useState<HeaderUser | null>(user);
   const [cartCount, setCartCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [ringingBell, setRingingBell] = useState(false);
 
   useEffect(() => {
     setCurrentUser(user);
@@ -70,7 +73,30 @@ export function AppHeader({
     window.location.assign("/login");
   };
 
+  const handleRingBell = async () => {
+    if (ringingBell) return;
+    setRingingBell(true);
+    try {
+      const res = await fetch("/api/customer/bell", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        addToast(data?.error || "Could not ring bell.", "warning");
+        return;
+      }
+      addToast("Cafe admin alerted! Your name and payment details will pop up.", "success");
+    } catch {
+      addToast("Network error while ringing bell.", "error");
+    } finally {
+      setRingingBell(false);
+    }
+  };
+
   const customerLinks = [
+    { href: "/dashboard", label: "Dashboard" },
     { href: "/menu", label: "Menu" },
     { href: "/checkout", label: `Cart & Checkout${cartCount > 0 ? ` (${cartCount})` : ""}` },
     { href: "/orders", label: "My Orders" },
@@ -138,13 +164,26 @@ export function AppHeader({
           {currentUser ? (
             <>
               {currentUser.role === "CUSTOMER" ? (
-                <Link
-                  href="/checkout"
-                  className="relative flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50 md:hidden"
-                >
-                  <ShoppingBag className="h-4 w-4" />
-                  <span>{cartCount}</span>
-                </Link>
+                <>
+                  <Link
+                    href="/checkout"
+                    className="relative flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50 md:hidden"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    <span>{cartCount}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleRingBell}
+                    disabled={ringingBell}
+                    title="Ring bell to alert cafe admin"
+                    aria-label="Ring cafe admin bell"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                  >
+                    <BellRing className={`h-4 w-4 text-amber-700 ${ringingBell ? "animate-bounce" : ""}`} />
+                    <span className="hidden sm:inline">Ring Bell</span>
+                  </button>
+                </>
               ) : null}
 
               <NotificationBell

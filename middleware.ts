@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "./lib/session-token";
 
-const CUSTOMER_PATHS = ["/menu", "/cart", "/checkout", "/orders"];
+const CUSTOMER_PATHS = ["/dashboard", "/menu", "/cart", "/checkout", "/orders"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

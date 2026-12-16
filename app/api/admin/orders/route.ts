@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { compareByPopularity, getMenuItemRatingSummaries } from "@/lib/ratings";
+import { summarizeLatestOrderPayment } from "@/app/api/admin/customers/route";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     if (!Number.isNaN(toDate.getTime())) createdAtFilter.lte = toDate;
   }
 
-  const [allOrders, filteredOrders, customers, menuItems, ratingSummaries, settings] =
+  const [allOrders, filteredOrders, customers, menuItems, ratingSummaries, settings, activeBellRings] =
     await Promise.all([
       prisma.order.findMany({
         select: {
@@ -67,6 +68,7 @@ export async function GET(request: NextRequest) {
               email: true,
               phone: true,
               alamId: true,
+              refundQrPath: true,
               isFavorite: true,
               isBlacklisted: true,
             },
@@ -95,6 +97,42 @@ export async function GET(request: NextRequest) {
       }),
       getMenuItemRatingSummaries(),
       getSettings(),
+      prisma.customerBellRing.findMany({
+        where: { acknowledgedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 15,
+        include: {
+          customer: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              alamId: true,
+              refundQrPath: true,
+              orders: {
+                orderBy: { createdAt: "desc" },
+                take: 3,
+                select: {
+                  id: true,
+                  status: true,
+                  total: true,
+                  paymentScreenshotPath: true,
+                  createdAt: true,
+                  items: {
+                    select: {
+                      id: true,
+                      quantity: true,
+                      unitPrice: true,
+                      itemNameSnapshot: true,
+                      variantLabelSnapshot: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
     ]);
 
   const searchedOrders = q
@@ -156,8 +194,28 @@ export async function GET(request: NextRequest) {
 
   const topRatedItem = leaderboard[0] ?? null;
 
+  const bellAlerts = activeBellRings.map((ring) => {
+    const targetOrder =
+      (ring.orderId
+        ? ring.customer.orders.find((o) => o.id === ring.orderId)
+        : undefined) ?? ring.customer.orders[0];
+    return {
+      id: ring.id,
+      createdAt: ring.createdAt,
+      customer: {
+        id: ring.customer.id,
+        name: ring.customer.name,
+        email: ring.customer.email,
+        alamId: ring.customer.alamId,
+        refundQrPath: ring.customer.refundQrPath,
+      },
+      latestPayment: summarizeLatestOrderPayment(targetOrder),
+    };
+  });
+
   return NextResponse.json({
     orders: searchedOrders,
+    bellAlerts,
     summary: {
       awaitingReview,
       inProgress,

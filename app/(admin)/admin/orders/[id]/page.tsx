@@ -10,6 +10,7 @@ import { Lightbox } from "@/components/Lightbox";
 import { AdminOrderActions } from "@/components/AdminOrderActions";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
+import { formatCurrency } from "@/lib/constants";
 
 interface AdminOrderDetail {
   id: string;
@@ -30,6 +31,7 @@ interface AdminOrderDetail {
     email: string;
     phone: string | null;
     alamId: string | null;
+    refundQrPath: string | null;
     isFavorite: boolean;
     isBlacklisted: boolean;
   };
@@ -66,6 +68,7 @@ export default function AdminOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [refundQrLightboxOpen, setRefundQrLightboxOpen] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     const res = await fetch(`/api/admin/orders/${orderId}`, { cache: "no-store" });
@@ -185,7 +188,7 @@ export default function AdminOrderDetailPage() {
           </div>
 
           <span className="font-mono text-2xl font-extrabold text-amber-800">
-            ${order.total.toFixed(2)}
+            {formatCurrency(order.total)}
           </span>
         </div>
 
@@ -215,18 +218,18 @@ export default function AdminOrderDetailPage() {
                       </span>
                     ) : null}
                     <p className="text-xs text-stone-500">
-                      ${item.unitPrice.toFixed(2)} each
+                      {formatCurrency(item.unitPrice)} each
                     </p>
                   </div>
                   <span className="font-mono font-semibold text-stone-900">
-                    ${(item.unitPrice * item.quantity).toFixed(2)}
+                    {formatCurrency(item.unitPrice * item.quantity)}
                   </span>
                 </div>
               ))}
               <div className="flex items-center justify-between pt-3 text-base font-bold text-stone-900">
                 <span>Total</span>
                 <span className="font-mono text-amber-800">
-                  ${order.total.toFixed(2)}
+                  {formatCurrency(order.total)}
                 </span>
               </div>
             </div>
@@ -318,6 +321,29 @@ export default function AdminOrderDetailPage() {
           </section>
 
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-3">
+            <h3 className="text-base font-bold text-stone-900">
+              Customer Refund QR
+            </h3>
+            <UploadedImage
+              path={order.customer.refundQrPath}
+              alt="Customer Refund QR"
+              label="No refund QR uploaded by customer"
+              className="h-44 w-full"
+              imgClassName="h-full w-full object-contain bg-stone-50"
+              onClick={
+                order.customer.refundQrPath
+                  ? () => setRefundQrLightboxOpen(true)
+                  : undefined
+              }
+            />
+            {order.customer.refundQrPath ? (
+              <p className="text-center text-xs text-stone-500">
+                Click QR to enlarge for refund
+              </p>
+            ) : null}
+          </section>
+
+          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-3">
             <h3 className="text-base font-bold text-stone-900">Order Timeline</h3>
             <div className="space-y-3">
               {order.events.map((ev) => (
@@ -348,6 +374,11 @@ export default function AdminOrderDetailPage() {
         isOpen={lightboxOpen}
         path={order.paymentScreenshotPath}
         onClose={() => setLightboxOpen(false)}
+      />
+      <Lightbox
+        isOpen={refundQrLightboxOpen}
+        path={order.customer.refundQrPath}
+        onClose={() => setRefundQrLightboxOpen(false)}
       />
     </div>
   );

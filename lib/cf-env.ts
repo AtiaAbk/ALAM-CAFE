@@ -9,6 +9,8 @@ export interface AppBindings {
   ADMIN_PASSWORD?: string;
   SEED_DEMO_CUSTOMER?: string;
   COOKIE_SECURE?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
 }
 
 export function getCfEnv(): AppBindings {
@@ -22,6 +24,8 @@ export function getEnvVar(
     | "ADMIN_PASSWORD"
     | "SEED_DEMO_CUSTOMER"
     | "COOKIE_SECURE"
+    | "RESEND_API_KEY"
+    | "EMAIL_FROM"
 ): string | undefined {
   const cfVal = getCfEnv()[name];
   if (typeof cfVal === "string" && cfVal.length > 0) {

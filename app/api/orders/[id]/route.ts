@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { ORDER_STATUS } from "@/lib/constants";
+import { CUSTOMER_CANCEL_WINDOW_MS, ORDER_STATUS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { deleteUploadedFile, uploadedFileExists } from "@/lib/uploads";
 import { validatePickupTimeWithinHours } from "@/lib/validation";
@@ -204,10 +204,21 @@ export async function PATCH(
       if (
         order.status === ORDER_STATUS.COMPLETED ||
         order.status === ORDER_STATUS.CANCELLED ||
+        order.status === ORDER_STATUS.PREPARING ||
         order.status === ORDER_STATUS.READY_FOR_PICKUP
       ) {
         return NextResponse.json(
           { error: "This order can no longer be cancelled by customer." },
+          { status: 400 }
+        );
+      }
+
+      if (Date.now() - order.createdAt.getTime() > CUSTOMER_CANCEL_WINDOW_MS) {
+        return NextResponse.json(
+          {
+            error:
+              "Cancellation window expired. Orders can only be cancelled within 5 minutes of placement.",
+          },
           { status: 400 }
         );
       }

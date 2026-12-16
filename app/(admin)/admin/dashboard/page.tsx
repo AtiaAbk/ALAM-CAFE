@@ -12,17 +12,21 @@ import {
   Award,
   UserPlus,
   UtensilsCrossed,
+  Trash2,
 } from "lucide-react";
 import { ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "@/lib/constants";
 import { StorageCleanupBanner } from "@/components/StorageCleanupBanner";
 import { PdfReportDialog } from "@/components/PdfReportDialog";
 import { ManageAdminsDialog } from "@/components/ManageAdminsDialog";
 import { AdminOrderActions } from "@/components/AdminOrderActions";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadedImage } from "@/components/UploadedImage";
 import { Lightbox } from "@/components/Lightbox";
 import { EmptyState } from "@/components/EmptyState";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
+import { useToast } from "@/components/ToastProvider";
+import { formatCurrency } from "@/lib/constants";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 interface OrderItemRow {
@@ -88,6 +92,7 @@ interface CustomerOption {
 const ALL_STATUSES = Object.values(ORDER_STATUS);
 
 export default function AdminDashboardPage() {
+  const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [summary, setSummary] = useState<SummaryData>({
@@ -116,6 +121,8 @@ export default function AdminDashboardPage() {
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
   const [adminsDialogOpen, setAdminsDialogOpen] = useState(false);
   const [lightboxPath, setLightboxPath] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OrderRow | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   const fetchDashboard = useCallback(async () => {
     const params = new URLSearchParams();
@@ -241,7 +248,7 @@ export default function AdminDashboardPage() {
             Today&apos;s Revenue
           </p>
           <p className="mt-1 font-mono text-2xl font-extrabold text-stone-900">
-            ${summary.todayRevenue.toFixed(2)}
+            {formatCurrency(summary.todayRevenue)}
           </p>
         </div>
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
@@ -434,7 +441,7 @@ export default function AdminDashboardPage() {
                     <div className="flex items-center gap-3">
                       <StatusBadge status={order.status} />
                       <span className="font-mono text-lg font-extrabold text-amber-800">
-                        ${order.total.toFixed(2)}
+                        {formatCurrency(order.total)}
                       </span>
                       <Link
                         href={`/admin/orders/${order.id}`}
@@ -442,6 +449,15 @@ export default function AdminDashboardPage() {
                       >
                         Detail <ExternalLink className="h-3 w-3" />
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(order)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        title="Remove order from queue"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Remove
+                      </button>
                     </div>
                   </div>
 
@@ -464,7 +480,7 @@ export default function AdminDashboardPage() {
                             ) : null}
                           </span>
                           <span className="font-mono text-xs font-semibold">
-                            ${(item.unitPrice * item.quantity).toFixed(2)}
+                            {formatCurrency(item.unitPrice * item.quantity)}
                           </span>
                         </li>
                       ))}
@@ -549,6 +565,34 @@ export default function AdminDashboardPage() {
         isOpen={Boolean(lightboxPath)}
         path={lightboxPath}
         onClose={() => setLightboxPath(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title={`Remove order #${deleteTarget?.id.slice(-8) ?? ""}?`}
+        message={`This will permanently remove ${deleteTarget?.customerNameSnapshot ?? "this customer"}'s order from the Admin Order Queue.`}
+        confirmLabel="Remove Order"
+        loading={deletingOrder}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setDeletingOrder(true);
+          try {
+            const res = await fetch(`/api/admin/orders/${deleteTarget.id}`, {
+              method: "DELETE",
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              addToast(data?.error || "Failed to remove order.", "error");
+              return;
+            }
+            addToast(`Order #${deleteTarget.id.slice(-8)} removed.`, "info");
+            setDeleteTarget(null);
+            await fetchDashboard();
+          } finally {
+            setDeletingOrder(false);
+          }
+        }}
       />
     </div>
   );

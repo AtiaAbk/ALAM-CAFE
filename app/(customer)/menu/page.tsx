@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useToast } from "@/components/ToastProvider";
 import { addToCart, CART_UPDATED_EVENT, getCartCount, readCart } from "@/lib/cart";
+import { formatCurrency } from "@/lib/constants";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 interface Variant {
@@ -185,7 +186,7 @@ export default function CustomerMenuPage() {
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-base font-bold text-stone-900">{item.name}</h3>
               <span className="font-mono text-base font-bold text-amber-800">
-                ${displayPrice.toFixed(2)}
+                {formatCurrency(displayPrice)}
               </span>
             </div>
 
@@ -240,7 +241,7 @@ export default function CustomerMenuPage() {
                           : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
                       }`}
                     >
-                      {v.label} (${v.price.toFixed(2)})
+                      {v.label} ({formatCurrency(v.price)})
                     </button>
                   );
                 })}

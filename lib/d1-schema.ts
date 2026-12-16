@@ -7,6 +7,7 @@ const SCHEMA_STATEMENTS = [
     "role" TEXT NOT NULL DEFAULT 'CUSTOMER',
     "passwordHash" TEXT NOT NULL,
     "alamId" TEXT,
+    "refundQrPath" TEXT,
     "isFavorite" BOOLEAN NOT NULL DEFAULT false,
     "isBlacklisted" BOOLEAN NOT NULL DEFAULT false,
     "blacklistReason" TEXT,
@@ -108,18 +109,54 @@ const SCHEMA_STATEMENTS = [
     "id" INTEGER NOT NULL PRIMARY KEY,
     "secret" TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS "PasswordResetCode" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "expiresAt" DATETIME NOT NULL,
+    "usedAt" DATETIME,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PasswordResetCode_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
+  `CREATE TABLE IF NOT EXISTS "CustomerBellRing" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "customerId" TEXT NOT NULL,
+    "orderId" TEXT,
+    "note" TEXT,
+    "acknowledgedAt" DATETIME,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "CustomerBellRing_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email")`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "Rating_orderId_menuItemId_key" ON "Rating"("orderId", "menuItemId")`,
+  `CREATE INDEX IF NOT EXISTS "PasswordResetCode_email_createdAt_idx" ON "PasswordResetCode"("email", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "CustomerBellRing_customerId_acknowledgedAt_createdAt_idx" ON "CustomerBellRing"("customerId", "acknowledgedAt", "createdAt")`,
 ];
 
 export async function ensureD1Schema(db: D1Database): Promise<void> {
-  const existing = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_AppSecret'")
-    .first<{ name: string }>();
+  const [bellTable, refundCol] = await Promise.all([
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'CustomerBellRing'")
+      .first<{ name: string }>(),
+    db
+      .prepare("SELECT name FROM pragma_table_info('User') WHERE name = 'refundQrPath'")
+      .first<{ name: string }>(),
+  ]);
 
-  if (existing?.name === "_AppSecret") {
+  if (bellTable?.name === "CustomerBellRing" && refundCol?.name === "refundQrPath") {
     return;
   }
 
-  await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
+  const userTable = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'User'")
+    .first<{ name: string }>();
+
+  const statements = [...SCHEMA_STATEMENTS];
+  if (userTable?.name === "User" && refundCol?.name !== "refundQrPath") {
+    statements.push(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`);
+  }
+
+  await db.batch(statements.map((sql) => db.prepare(sql)));
 }

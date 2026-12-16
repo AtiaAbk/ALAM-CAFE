@@ -33,6 +33,7 @@ import {
   validatePickupTimeWithinHours,
 } from "@/lib/validation";
 import { requestBrowserNotificationPermission } from "@/lib/browser-notify";
+import { formatCurrency } from "@/lib/constants";
 
 function getTodayDateString(): string {
   const d = new Date();
@@ -387,7 +388,7 @@ export function CartCheckoutView() {
                       ) : null}
                     </p>
                     <p className="text-xs text-stone-500">
-                      ${item.unitPrice.toFixed(2)} each
+                      {formatCurrency(item.unitPrice)} each
                     </p>
                   </div>
 
@@ -411,8 +412,8 @@ export function CartCheckoutView() {
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-20 text-right font-mono text-sm font-bold text-stone-900">
-                      ${(item.unitPrice * item.quantity).toFixed(2)}
+                    <span className="w-24 text-right font-mono text-sm font-bold text-stone-900">
+                      {formatCurrency(item.unitPrice * item.quantity)}
                     </span>
                     <button
                       type="button"
@@ -429,7 +430,7 @@ export function CartCheckoutView() {
               <div className="flex items-center justify-between pt-4 text-base font-bold text-stone-900">
                 <span>Order Total</span>
                 <span className="font-mono text-lg text-amber-800">
-                  ${total.toFixed(2)}
+                  {formatCurrency(total)}
                 </span>
               </div>
             </div>
@@ -580,7 +581,7 @@ export function CartCheckoutView() {
             )}
             {submitting
               ? "Submitting Order..."
-              : `Submit Order ($${total.toFixed(2)})`}
+              : `Submit Order (${formatCurrency(total)})`}
           </button>
         </div>
       </form>

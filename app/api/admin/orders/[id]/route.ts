@@ -34,6 +34,7 @@ export async function GET(
             email: true,
             phone: true,
             alamId: true,
+            refundQrPath: true,
             isFavorite: true,
             isBlacklisted: true,
             blacklistReason: true,
@@ -398,6 +399,37 @@ export async function PATCH(
     console.error("Admin order action error:", error);
     return NextResponse.json(
       { error: "Failed to update order." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  }
+
+  try {
+    const prisma = getPrisma();
+    const { id } = await context.params;
+    const order = await prisma.order.findUnique({ where: { id } });
+    if (!order) {
+      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    }
+
+    await prisma.notification.deleteMany({ where: { orderId: id } });
+    await prisma.customerBellRing.deleteMany({ where: { orderId: id } });
+    await prisma.order.delete({ where: { id } });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Admin delete order error:", error);
+    return NextResponse.json(
+      { error: "Failed to remove order." },
       { status: 500 }
     );
   }

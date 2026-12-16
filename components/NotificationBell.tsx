@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 import { fireBrowserNotification, playReadyBeep } from "@/lib/browser-notify";
 import { useToast } from "./ToastProvider";
@@ -78,7 +78,12 @@ export function NotificationBell({
       );
       setReadyBanner(unreadReady[0] ?? null);
 
-      // Fire toast + browser notification + Web Audio beep once per newly received READY_FOR_PICKUP notification
+      const unreadCustomerBells =
+        role === "ADMIN"
+          ? rows.filter((n) => !n.isRead && n.type === "CUSTOMER_BELL")
+          : [];
+
+      // Fire toast + browser notification + Web Audio beep once per newly received READY_FOR_PICKUP or CUSTOMER_BELL notification
       const alerted = getAlertedIds(userId);
       let triggeredNew = false;
       for (const notif of unreadReady) {
@@ -88,6 +93,16 @@ export function NotificationBell({
           addToast(notif.message, "success", "Order Ready for Pickup!");
           if (data.notifyBrowser !== false) {
             fireBrowserNotification("Order Ready for Pickup!", notif.message);
+          }
+        }
+      }
+      for (const notif of unreadCustomerBells) {
+        if (!alerted.has(notif.id)) {
+          alerted.add(notif.id);
+          triggeredNew = true;
+          addToast(notif.message, "warning", "Customer Rang the Bell!");
+          if (data.notifyBrowser !== false) {
+            fireBrowserNotification("Customer Rang the Bell!", notif.message);
           }
         }
       }
@@ -104,7 +119,7 @@ export function NotificationBell({
     } catch {
       return undefined;
     }
-  }, [addToast, userId]);
+  }, [addToast, role, userId]);
 
   useEffect(() => {
     fetchNotifications();
@@ -143,6 +158,26 @@ export function NotificationBell({
     });
     await fetchNotifications();
   };
+
+  const removeNotification = async (id: string) => {
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    await fetchNotifications();
+  };
+
+  const clearReadNotifications = async () => {
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clearRead: true }),
+    });
+    await fetchNotifications();
+  };
+
+  const hasReadNotifications = notifications.some((n) => n.isRead);
 
   const orderHref = (orderId: string) =>
     role === "ADMIN" ? `/admin/orders/${orderId}` : `/orders/${orderId}`;
@@ -200,16 +235,29 @@ export function NotificationBell({
               <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                 Notifications
               </span>
-              {unreadCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={markAllRead}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800"
-                >
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  Mark all read
-                </button>
-              ) : null}
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Mark all read
+                  </button>
+                ) : null}
+                {hasReadNotifications ? (
+                  <button
+                    type="button"
+                    onClick={clearReadNotifications}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                    title="Remove all read notifications"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Clear read
+                  </button>
+                ) : null}
+              </div>
             </div>
             <div className="max-h-80 divide-y divide-stone-100 overflow-y-auto">
               {notifications.length === 0 ? (
@@ -248,7 +296,17 @@ export function NotificationBell({
                           >
                             Mark read
                           </button>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => removeNotification(n.id)}
+                            className="inline-flex items-center gap-0.5 font-medium text-red-600 hover:text-red-700"
+                            title="Remove notification"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Remove
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
