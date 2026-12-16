@@ -10,10 +10,13 @@ import {
   Clock,
   ExternalLink,
   Award,
+  UserPlus,
+  UtensilsCrossed,
 } from "lucide-react";
 import { ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "@/lib/constants";
 import { StorageCleanupBanner } from "@/components/StorageCleanupBanner";
 import { PdfReportDialog } from "@/components/PdfReportDialog";
+import { ManageAdminsDialog } from "@/components/ManageAdminsDialog";
 import { AdminOrderActions } from "@/components/AdminOrderActions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadedImage } from "@/components/UploadedImage";
@@ -111,6 +114,7 @@ export default function AdminDashboardPage() {
 
   // Dialogs
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [adminsDialogOpen, setAdminsDialogOpen] = useState(false);
   const [lightboxPath, setLightboxPath] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(async () => {
@@ -180,6 +184,21 @@ export default function AdminDashboardPage() {
             intervalSec={settings.refreshIntervalSec}
             onRefreshNow={refreshNow}
           />
+          <Link
+            href="/admin/menu"
+            className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 shadow-xs hover:bg-stone-50"
+          >
+            <UtensilsCrossed className="h-4 w-4 text-amber-700" />
+            Manage Menu
+          </Link>
+          <button
+            type="button"
+            onClick={() => setAdminsDialogOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 shadow-xs hover:bg-stone-50"
+          >
+            <UserPlus className="h-4 w-4 text-amber-700" />
+            Add Admin
+          </button>
           <button
             type="button"
             onClick={() => setPdfDialogOpen(true)}
@@ -519,6 +538,11 @@ export default function AdminDashboardPage() {
         isOpen={pdfDialogOpen}
         onClose={() => setPdfDialogOpen(false)}
         customers={customers}
+      />
+
+      <ManageAdminsDialog
+        isOpen={adminsDialogOpen}
+        onClose={() => setAdminsDialogOpen(false)}
       />
 
       <Lightbox

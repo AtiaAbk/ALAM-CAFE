@@ -1,12 +1,7 @@
 import React, { Suspense } from "react";
 import { LoginForm } from "@/components/LoginForm";
-import { isAdminSetupRequired } from "@/lib/admin-setup";
 
-export const dynamic = "force-dynamic";
-
-export default async function LoginPage() {
-  const needsAdminSetup = await isAdminSetupRequired();
-
+export default function LoginPage() {
   return (
     <Suspense
       fallback={
@@ -15,7 +10,7 @@ export default async function LoginPage() {
         </div>
       }
     >
-      <LoginForm needsAdminSetup={needsAdminSetup} />
+      <LoginForm />
     </Suspense>
   );
 }

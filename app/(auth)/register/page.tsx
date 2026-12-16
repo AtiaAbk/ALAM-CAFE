@@ -2,12 +2,10 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Coffee, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { addToast } = useToast();
 
   const [name, setName] = useState("");
@@ -38,8 +36,7 @@ export default function RegisterPage() {
       }
 
       addToast("Account created! Welcome to Institute Cafe.", "success");
-      router.push("/menu");
-      router.refresh();
+      window.location.assign("/menu");
     } catch {
       setError("Network error while registering.");
       addToast("Network error while registering.", "error");

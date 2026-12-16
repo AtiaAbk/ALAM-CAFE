@@ -1,6 +1,6 @@
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: defineWorker({
     name: "alamcafe",
     entrypoint: "./worker/index.ts",
@@ -26,6 +26,13 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "alam-cafe-db" }),
       UPLOADS_KV: bindings.kv({ id: "72897c41b13c431baf65e9a722d71cce" }),
+      ...(mode === "development"
+        ? {
+            AUTH_SECRET: bindings.secret(),
+            ADMIN_EMAIL: bindings.secret(),
+            ADMIN_PASSWORD: bindings.secret(),
+          }
+        : {}),
     },
   }),
-});
+}));

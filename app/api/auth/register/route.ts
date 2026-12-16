@@ -1,19 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
-import { isAdminSetupRequired } from "@/lib/admin-setup";
+import { ensureBootstrap } from "@/lib/bootstrap";
 import { validateEmail, validateFullName } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    if (await isAdminSetupRequired()) {
-      return NextResponse.json(
-        { error: "Initial admin setup must be completed before creating customer accounts." },
-        { status: 403 }
-      );
-    }
+    await ensureBootstrap();
 
     const body = await request.json();
 

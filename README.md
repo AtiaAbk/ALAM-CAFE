@@ -85,10 +85,10 @@ Open [http://localhost:3001](http://localhost:3001).
    - Select your GitHub repository (Worker name: `alamcafe`).
    - Set **Build command**: `npx cf build` (or `npm run build`)
    - Set **Deploy command**: `npx cf deploy --prebuilt` (or `npx cf deploy`)
-3. **Provisioning & First-Time Admin Setup**:
-   - On deploy, Cloudflare provisions the `DB` D1 database (`alam-cafe-db`) and `UPLOADS_KV` KV namespace declared in `cloudflare.config.ts`.
-   - When the site goes live for the first time, open your Workers URL to complete the one-time **`/setup`** screen and configure your **Admin Email** and **Password**.
-   - You can also optionally set `AUTH_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` as **Secrets** in your Worker's **Settings -> Variables and Secrets**, and change your Admin Email or Password anytime under **`/admin/settings`**.
+3. **Provisioning & Admin Access**:
+   - On deploy, Cloudflare connects the `DB` D1 database (`alam-cafe-db`) and `UPLOADS_KV` KV namespace declared in `cloudflare.config.ts`.
+   - For a fresh database, configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` (and optionally `AUTH_SECRET`) as **Secrets** in your Worker's **Settings -> Variables and Secrets** before or after deploy so the initial Admin account is seeded automatically (no public admin registration screen is exposed).
+   - Once signed in as Admin, use **Add Admin** in `/admin/dashboard` to create additional admins by email and password, or update your own email/password under `/admin/settings`.
 4. **Customizing the Public URL**:
    - Under **Workers & Pages -> Settings -> Domains & Routes**, attach a custom domain or configure your account's `workers.dev` subdomain.
 

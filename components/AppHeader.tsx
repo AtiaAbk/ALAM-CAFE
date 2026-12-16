@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Coffee, LogOut, ShoppingBag, Menu as MenuIcon, X } from "lucide-react";
 import { CART_UPDATED_EVENT, getCartCount, readCart } from "@/lib/cart";
 import { NotificationBell } from "./NotificationBell";
@@ -26,9 +26,32 @@ export function AppHeader({
   refreshIntervalSec = 10,
 }: AppHeaderProps) {
   const pathname = usePathname();
-  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<HeaderUser | null>(user);
   const [cartCount, setCartCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setCurrentUser(user);
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data?.user ?? null) as HeaderUser | null;
+      })
+      .then((sessionUser) => {
+        if (!cancelled) {
+          setCurrentUser(sessionUser);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     const syncCart = () => setCartCount(getCartCount(readCart()));
@@ -43,8 +66,8 @@ export function AppHeader({
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    setCurrentUser(null);
+    window.location.assign("/login");
   };
 
   const customerLinks = [
@@ -61,14 +84,25 @@ export function AppHeader({
     { href: "/admin/settings", label: "Settings" },
   ];
 
-  const links = user?.role === "ADMIN" ? adminLinks : user ? customerLinks : [];
+  const links =
+    currentUser?.role === "ADMIN"
+      ? adminLinks
+      : currentUser
+        ? customerLinks
+        : [];
 
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link
-            href={user?.role === "ADMIN" ? "/admin/dashboard" : user ? "/menu" : "/login"}
+            href={
+              currentUser?.role === "ADMIN"
+                ? "/admin/dashboard"
+                : currentUser
+                  ? "/menu"
+                  : "/login"
+            }
             className="flex items-center gap-2 font-bold text-stone-900"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-700 text-white">
@@ -78,7 +112,7 @@ export function AppHeader({
           </Link>
 
           {links.length > 0 ? (
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
               {links.map((link) => {
                 const active =
                   pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -101,9 +135,9 @@ export function AppHeader({
         </div>
 
         <div className="flex items-center gap-2.5">
-          {user ? (
+          {currentUser ? (
             <>
-              {user.role === "CUSTOMER" ? (
+              {currentUser.role === "CUSTOMER" ? (
                 <Link
                   href="/checkout"
                   className="relative flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50 md:hidden"
@@ -114,23 +148,23 @@ export function AppHeader({
               ) : null}
 
               <NotificationBell
-                userId={user.id}
-                role={user.role}
+                userId={currentUser.id}
+                role={currentUser.role}
                 initialIntervalSec={refreshIntervalSec}
               />
 
               <div className="hidden items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs sm:flex">
                 <span className="max-w-36 truncate font-semibold text-stone-900">
-                  {user.name}
+                  {currentUser.name}
                 </span>
                 <span
                   className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                    user.role === "ADMIN"
+                    currentUser.role === "ADMIN"
                       ? "bg-amber-200/80 text-amber-900"
                       : "bg-stone-200 text-stone-700"
                   }`}
                 >
-                  {user.role}
+                  {currentUser.role}
                 </span>
               </div>
 
@@ -146,10 +180,11 @@ export function AppHeader({
               <button
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 md:hidden"
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 md:hidden"
                 aria-label="Toggle navigation menu"
               >
                 {mobileOpen ? <X className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
+                <span>Menu</span>
               </button>
             </>
           ) : (
@@ -171,12 +206,12 @@ export function AppHeader({
         </div>
       </div>
 
-      {user && mobileOpen ? (
+      {currentUser && mobileOpen ? (
         <nav className="border-t border-stone-200 bg-white px-4 py-3 md:hidden">
           <div className="mb-2 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
-            <span className="font-semibold text-stone-900">{user.name}</span>
+            <span className="font-semibold text-stone-900">{currentUser.name}</span>
             <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-700">
-              {user.role}
+              {currentUser.role}
             </span>
           </div>
           <div className="flex flex-col gap-1">
