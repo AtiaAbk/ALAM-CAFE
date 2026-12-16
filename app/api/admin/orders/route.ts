@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { getCfEnv } from "@/lib/cf-env";
 import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
@@ -7,6 +8,74 @@ import { compareByPopularity, getMenuItemRatingSummaries } from "@/lib/ratings";
 import { summarizeLatestOrderPayment } from "@/lib/payment-summary";
 
 export const runtime = "nodejs";
+
+async function getOrderSummaryMetrics(startOfToday: Date) {
+  const db = getCfEnv().DB;
+  if (db) {
+    const startMs = startOfToday.getTime();
+    const startIso = startOfToday.toISOString();
+    const [statusCountsRes, revenueRes] = await Promise.all([
+      db
+        .prepare('SELECT "status", COUNT(*) AS cnt FROM "Order" GROUP BY "status"')
+        .all<{ status: string; cnt: number }>(),
+      db
+        .prepare(
+          'SELECT COALESCE(SUM("total"), 0) AS rev FROM "Order" WHERE "status" NOT IN (\'CANCELLED\', \'PAYMENT_REJECTED\') AND ((typeof("createdAt") IN (\'integer\', \'real\') AND "createdAt" >= ?) OR (typeof("createdAt") = \'text\' AND "createdAt" >= ?))'
+        )
+        .bind(startMs, startIso)
+        .first<{ rev: number }>(),
+    ]);
+
+    const countByStatus = new Map<string, number>();
+    for (const r of statusCountsRes.results ?? []) {
+      countByStatus.set(r.status, Number(r.cnt) || 0);
+    }
+
+    return {
+      awaitingReview: countByStatus.get(ORDER_STATUS.AWAITING_PAYMENT_REVIEW) ?? 0,
+      inProgress:
+        (countByStatus.get(ORDER_STATUS.ACCEPTED) ?? 0) +
+        (countByStatus.get(ORDER_STATUS.TIME_CHANGE_PROPOSED) ?? 0) +
+        (countByStatus.get(ORDER_STATUS.PREPARING) ?? 0),
+      readyForPickup: countByStatus.get(ORDER_STATUS.READY_FOR_PICKUP) ?? 0,
+      todayRevenue: Number((Number(revenueRes?.rev) || 0).toFixed(2)),
+    };
+  }
+
+  const allOrders = await prisma.order.findMany({
+    select: {
+      status: true,
+      total: true,
+      createdAt: true,
+    },
+  });
+
+  return {
+    awaitingReview: allOrders.filter(
+      (o) => o.status === ORDER_STATUS.AWAITING_PAYMENT_REVIEW
+    ).length,
+    inProgress: allOrders.filter(
+      (o) =>
+        o.status === ORDER_STATUS.ACCEPTED ||
+        o.status === ORDER_STATUS.TIME_CHANGE_PROPOSED ||
+        o.status === ORDER_STATUS.PREPARING
+    ).length,
+    readyForPickup: allOrders.filter(
+      (o) => o.status === ORDER_STATUS.READY_FOR_PICKUP
+    ).length,
+    todayRevenue: Number(
+      allOrders
+        .filter(
+          (o) =>
+            o.createdAt >= startOfToday &&
+            o.status !== ORDER_STATUS.CANCELLED &&
+            o.status !== ORDER_STATUS.PAYMENT_REJECTED
+        )
+        .reduce((sum, o) => sum + o.total, 0)
+        .toFixed(2)
+    ),
+  };
+}
 
 export async function GET(request: NextRequest) {
   const admin = await requireAdmin();
@@ -35,16 +104,12 @@ export async function GET(request: NextRequest) {
     if (!Number.isNaN(toDate.getTime())) createdAtFilter.lte = toDate;
   }
 
-  const [allOrders, filteredOrders, customers, menuItems, ratingSummaries, settings, activeBellRings] =
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const [summaryMetrics, filteredOrders, customers, menuItems, ratingSummaries, settings, activeBellRings] =
     await Promise.all([
-      prisma.order.findMany({
-        select: {
-          id: true,
-          status: true,
-          total: true,
-          createdAt: true,
-        },
-      }),
+      getOrderSummaryMetrics(startOfToday),
       prisma.order.findMany({
         where: {
           ...(statusFilter.length > 0 ? { status: { in: statusFilter } } : {}),
@@ -58,6 +123,7 @@ export async function GET(request: NextRequest) {
               : {}),
         },
         orderBy: { createdAt: "desc" },
+        take: 200,
         include: {
           items: true,
           events: { orderBy: { createdAt: "asc" } },
@@ -146,32 +212,7 @@ export async function GET(request: NextRequest) {
       )
     : filteredOrders;
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const awaitingReview = allOrders.filter(
-    (o) => o.status === ORDER_STATUS.AWAITING_PAYMENT_REVIEW
-  ).length;
-  const inProgress = allOrders.filter(
-    (o) =>
-      o.status === ORDER_STATUS.ACCEPTED ||
-      o.status === ORDER_STATUS.TIME_CHANGE_PROPOSED ||
-      o.status === ORDER_STATUS.PREPARING
-  ).length;
-  const readyForPickup = allOrders.filter(
-    (o) => o.status === ORDER_STATUS.READY_FOR_PICKUP
-  ).length;
-  const todayRevenue = Number(
-    allOrders
-      .filter(
-        (o) =>
-          o.createdAt >= startOfToday &&
-          o.status !== ORDER_STATUS.CANCELLED &&
-          o.status !== ORDER_STATUS.PAYMENT_REJECTED
-      )
-      .reduce((sum, o) => sum + o.total, 0)
-      .toFixed(2)
-  );
+  const { awaitingReview, inProgress, readyForPickup, todayRevenue } = summaryMetrics;
 
   const sortedMenu = [...menuItems].sort((a, b) =>
     compareByPopularity(a, b, ratingSummaries)

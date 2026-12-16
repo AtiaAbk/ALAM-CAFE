@@ -1,3 +1,5 @@
+import { formatTime12h } from "./constants";
+
 export function validateFullName(name: string): { valid: boolean; value: string; error?: string } {
   const value = name.trim();
   if (value.length < 2) {
@@ -63,12 +65,14 @@ export function validatePickupTimeWithinHours(
     pickedMins = parsed.getHours() * 60 + parsed.getMinutes();
   }
 
+  const formattedWindow = `${formatTime12h(hoursStart)} – ${formatTime12h(hoursEnd)}`;
+
   if (startMins <= endMins) {
     if (pickedMins < startMins || pickedMins > endMins) {
       return {
         valid: false,
         date: null,
-        error: `Pickup time must be between ${hoursStart} and ${hoursEnd}.`,
+        error: `Pickup time must be between ${formattedWindow}.`,
       };
     }
   } else {
@@ -77,7 +81,7 @@ export function validatePickupTimeWithinHours(
       return {
         valid: false,
         date: null,
-        error: `Pickup time must be between ${hoursStart} and ${hoursEnd}.`,
+        error: `Pickup time must be between ${formattedWindow}.`,
       };
     }
   }

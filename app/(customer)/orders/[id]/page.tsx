@@ -21,7 +21,11 @@ import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useToast } from "@/components/ToastProvider";
 import { markUserInteraction, useAutoRefresh } from "@/lib/useAutoRefresh";
 import { validatePickupTimeWithinHours } from "@/lib/validation";
-import { CUSTOMER_CANCEL_WINDOW_MS, formatCurrency } from "@/lib/constants";
+import {
+  CUSTOMER_CANCEL_WINDOW_MS,
+  formatCurrency,
+  formatTime12h,
+} from "@/lib/constants";
 
 interface OrderItemRow {
   id: string;
@@ -81,7 +85,7 @@ export default function CustomerOrderDetailPage() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [settings, setSettings] = useState<OrderSettings>({
     pickupHoursStart: "08:00",
-    pickupHoursEnd: "18:00",
+    pickupHoursEnd: "21:20",
     refreshIntervalSec: 10,
   });
   const [loading, setLoading] = useState(true);
@@ -115,9 +119,11 @@ export default function CustomerOrderDetailPage() {
   const fetchOrder = useCallback(async () => {
     const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
     if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setError(d?.error || "Unable to load order.");
-      return;
+      if (res.status === 404 || res.status === 403 || !order) {
+        const d = await res.json().catch(() => ({}));
+        setError(d?.error || "Unable to load order.");
+      }
+      return false;
     }
     const data = await res.json();
     const fetchedOrder: OrderDetail = data.order;
@@ -454,8 +460,8 @@ export default function CustomerOrderDetailPage() {
               className="rounded-xl border border-orange-200 bg-white p-4 space-y-3"
             >
               <p className="text-xs font-semibold text-stone-700">
-                Choose another pickup time ({settings.pickupHoursStart} –{" "}
-                {settings.pickupHoursEnd})
+                Choose another pickup time ({formatTime12h(settings.pickupHoursStart)} –{" "}
+                {formatTime12h(settings.pickupHoursEnd)})
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input

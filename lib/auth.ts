@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import bcrypt from "bcryptjs";
-import { getEnvVar } from "./cf-env";
+import { getCfEnv, getEnvVar } from "./cf-env";
 import { prisma } from "./prisma";
 import {
   SESSION_COOKIE_MAX_AGE,
@@ -67,33 +67,89 @@ export async function clearSessionCookie(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function getSession(): Promise<SessionUser | null> {
+export async function getSession(options?: {
+  allowTokenFallback?: boolean;
+}): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const parsed = await verifySessionToken(token);
   if (!parsed) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: parsed.userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role: true,
-      alamId: true,
-      refundQrPath: true,
-      isFavorite: true,
-      isBlacklisted: true,
-      blacklistReason: true,
-    },
-  });
+  try {
+    const db = getCfEnv().DB;
+    if (db) {
+      const row = await db
+        .prepare(
+          'SELECT "id", "name", "email", "phone", "role", "alamId", "refundQrPath", "isFavorite", "isBlacklisted", "blacklistReason" FROM "User" WHERE "id" = ? LIMIT 1'
+        )
+        .bind(parsed.userId)
+        .first<{
+          id: string;
+          name: string;
+          email: string;
+          phone: string | null;
+          role: string;
+          alamId: string | null;
+          refundQrPath: string | null;
+          isFavorite: number | boolean;
+          isBlacklisted: number | boolean;
+          blacklistReason: string | null;
+        }>();
 
-  if (!user) return null;
-  return {
-    ...user,
-    role: user.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
-  };
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        phone: row.phone ?? null,
+        role: row.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
+        alamId: row.alamId ?? null,
+        refundQrPath: row.refundQrPath ?? null,
+        isFavorite: Boolean(row.isFavorite),
+        isBlacklisted: Boolean(row.isBlacklisted),
+        blacklistReason: row.blacklistReason ?? null,
+      };
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: parsed.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        alamId: true,
+        refundQrPath: true,
+        isFavorite: true,
+        isBlacklisted: true,
+        blacklistReason: true,
+      },
+    });
+
+    if (!user) return null;
+    return {
+      ...user,
+      role: user.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
+    };
+  } catch (err) {
+    console.error("[Auth] getSession lookup failed:", err);
+    if (options?.allowTokenFallback) {
+      return {
+        id: parsed.userId,
+        name: parsed.name,
+        email: parsed.email,
+        phone: null,
+        role: parsed.role,
+        alamId: null,
+        refundQrPath: null,
+        isFavorite: false,
+        isBlacklisted: false,
+        blacklistReason: null,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function requireSession(): Promise<SessionUser | null> {

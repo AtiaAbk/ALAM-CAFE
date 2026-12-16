@@ -33,7 +33,7 @@ import {
   validatePickupTimeWithinHours,
 } from "@/lib/validation";
 import { requestBrowserNotificationPermission } from "@/lib/browser-notify";
-import { formatCurrency } from "@/lib/constants";
+import { formatCurrency, formatTime12h } from "@/lib/constants";
 
 function getTodayDateString(): string {
   const d = new Date();
@@ -66,7 +66,7 @@ export function CartCheckoutView() {
   const [cafeOpen, setCafeOpen] = useState(true);
   const [cafeContact, setCafeContact] = useState("");
   const [pickupHoursStart, setPickupHoursStart] = useState("08:00");
-  const [pickupHoursEnd, setPickupHoursEnd] = useState("18:00");
+  const [pickupHoursEnd, setPickupHoursEnd] = useState("21:20");
   const [paymentQrPath, setPaymentQrPath] = useState("");
   const [paymentInstructions, setPaymentInstructions] = useState("");
   const [refreshIntervalSec, setRefreshIntervalSec] = useState(10);
@@ -102,7 +102,7 @@ export function CartCheckoutView() {
 
   const fetchCheckoutContext = useCallback(async () => {
     const res = await fetch("/api/menu", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const json = await res.json();
 
     const s = json.settings;
@@ -110,7 +110,7 @@ export function CartCheckoutView() {
       setCafeOpen(Boolean(s.cafeOpen));
       setCafeContact(s.cafeContact ?? "");
       setPickupHoursStart(s.pickupHoursStart ?? "08:00");
-      setPickupHoursEnd(s.pickupHoursEnd ?? "18:00");
+      setPickupHoursEnd(s.pickupHoursEnd ?? "21:20");
       setPaymentQrPath(s.paymentQrPath ?? "");
       setPaymentInstructions(s.paymentInstructions ?? "");
       if (typeof s.refreshIntervalSec === "number") {
@@ -120,7 +120,7 @@ export function CartCheckoutView() {
         setPickupTime(
           pickDefaultPickupTime(
             s.pickupHoursStart ?? "08:00",
-            s.pickupHoursEnd ?? "18:00"
+            s.pickupHoursEnd ?? "21:20"
           )
         );
         setPickupInitialized(true);
@@ -274,7 +274,7 @@ export function CartCheckoutView() {
 
       <form onSubmit={handleSubmitOrder} className="space-y-6">
         {/* 1. Confirm Your Identity (at the very top per §7.2) */}
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-4">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-stone-900">
               1. Confirm Your Identity
@@ -346,7 +346,7 @@ export function CartCheckoutView() {
         </section>
 
         {/* 2. Cart summary */}
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-4">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-stone-900">2. Cart Summary</h2>
             <Link
@@ -392,27 +392,39 @@ export function CartCheckoutView() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => updateCartQuantity(item.key, item.quantity - 1)}
-                      className="rounded-lg border border-stone-200 p-1.5 text-stone-700 hover:bg-stone-50"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50"
                       aria-label="Decrease quantity"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-8 text-center text-sm font-semibold">
-                      {item.quantity}
-                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={item.quantity}
+                      onChange={(e) => {
+                        markUserInteraction();
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          updateCartQuantity(item.key, parsed);
+                        }
+                      }}
+                      aria-label={`Quantity for ${item.name}`}
+                      className="h-8 w-14 rounded-lg border border-stone-200 text-center text-sm font-semibold outline-none focus:border-amber-700"
+                    />
                     <button
                       type="button"
                       onClick={() => updateCartQuantity(item.key, item.quantity + 1)}
-                      className="rounded-lg border border-stone-200 p-1.5 text-stone-700 hover:bg-stone-50"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50"
                       aria-label="Increase quantity"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-24 text-right font-mono text-sm font-bold text-stone-900">
+                    <span className="ml-auto w-24 text-right font-mono text-sm font-bold text-stone-900 sm:ml-0">
                       {formatCurrency(item.unitPrice * item.quantity)}
                     </span>
                     <button
@@ -438,7 +450,7 @@ export function CartCheckoutView() {
         </section>
 
         {/* 3. Customer Note */}
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-2">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-2 sm:p-6">
           <h2 className="text-lg font-bold text-stone-900">
             3. Order Note <span className="text-sm font-normal text-stone-400">(Optional)</span>
           </h2>
@@ -455,13 +467,13 @@ export function CartCheckoutView() {
         </section>
 
         {/* 4. Proposed Pickup Time */}
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-3">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-3 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-stone-900">
               4. Proposed Pickup Time
             </h2>
             <span className="text-xs font-medium text-stone-500">
-              Allowed hours: {pickupHoursStart} – {pickupHoursEnd}
+              Allowed hours: {formatTime12h(pickupHoursStart)} – {formatTime12h(pickupHoursEnd)}
             </span>
           </div>
 
@@ -504,7 +516,7 @@ export function CartCheckoutView() {
         </section>
 
         {/* 5. Payment block */}
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-4">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-stone-900">5. Payment & Proof</h2>
             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
@@ -550,7 +562,7 @@ export function CartCheckoutView() {
         </section>
 
         {/* 6. Submit button */}
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-3">
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs space-y-3 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
             <span>Checklist before submitting:</span>
             <div className="flex flex-wrap gap-2">

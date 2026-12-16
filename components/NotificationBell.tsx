@@ -61,7 +61,7 @@ export function NotificationBell({
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = await res.json();
       const rows: NotificationRow[] = Array.isArray(data.notifications)
         ? data.notifications
@@ -117,7 +117,7 @@ export function NotificationBell({
         ? data.refreshIntervalSec
         : undefined;
     } catch {
-      return undefined;
+      return false;
     }
   }, [addToast, role, userId]);
 
@@ -187,7 +187,7 @@ export function NotificationBell({
       {readyBanner ? (
         <div
           role="alert"
-          className="fixed left-1/2 top-16 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+          className="fixed left-1/2 top-16 z-40 flex w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-300 bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg"
         >
           <div className="min-w-0 flex-1">
             <span className="font-bold">Ready for pickup! </span>
@@ -230,7 +230,7 @@ export function NotificationBell({
         </button>
 
         {open ? (
-          <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl">
+          <div className="fixed left-3 right-3 top-16 z-50 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
             <div className="flex items-center justify-between border-b border-stone-100 px-3.5 py-2.5">
               <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                 Notifications

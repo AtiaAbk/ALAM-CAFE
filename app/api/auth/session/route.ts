@@ -6,9 +6,17 @@ export const runtime = "nodejs";
 
 export async function GET() {
   await ensureBootstrap();
-  const user = await getSession();
-  if (!user) {
-    return NextResponse.json({ user: null }, { status: 401 });
+  try {
+    const user = await getSession({ allowTokenFallback: true });
+    if (!user) {
+      return NextResponse.json({ user: null }, { status: 401 });
+    }
+    return NextResponse.json({ user }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("Session check error:", error);
+    return NextResponse.json(
+      { error: "Temporary session check error." },
+      { status: 500 }
+    );
   }
-  return NextResponse.json({ user });
 }

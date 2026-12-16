@@ -1,12 +1,34 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Coffee, Eye, EyeOff, KeyRound, Loader2, Mail } from "lucide-react";
+import {
+  ArrowLeft,
+  Coffee,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Mail,
+  RefreshCw,
+} from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 
 type AuthView = "login" | "forgot_request" | "forgot_reset";
+
+async function safeReadJson(res: Response): Promise<{
+  data: Record<string, unknown> | null;
+  rawText: string;
+}> {
+  const rawText = await res.text().catch(() => "");
+  if (!rawText) return { data: null, rawText: "" };
+  try {
+    return { data: JSON.parse(rawText) as Record<string, unknown>, rawText };
+  } catch {
+    return { data: null, rawText };
+  }
+}
 
 export function LoginForm() {
   const searchParams = useSearchParams();
@@ -22,6 +44,7 @@ export function LoginForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resendCooldownSec, setResendCooldownSec] = useState(0);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +52,14 @@ export function LoginForm() {
 
   const resetPasswordsMismatch =
     confirmNewPassword.length > 0 && newPassword !== confirmNewPassword;
+
+  useEffect(() => {
+    if (resendCooldownSec <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldownSec((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldownSec]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,33 +74,35 @@ export function LoginForm() {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data?.error || "Login failed.";
+      const { data } = await safeReadJson(res);
+      if (!res.ok || !data?.user) {
+        const msg =
+          (typeof data?.error === "string" && data.error) ||
+          `Login failed (HTTP ${res.status}).`;
         setError(msg);
         addToast(msg, "error");
         return;
       }
 
-      addToast(`Welcome back, ${data.user.name}!`, "success");
+      const user = data.user as { name: string; role: string };
+      addToast(`Welcome back, ${user.name}!`, "success");
       const next = searchParams.get("next");
       const destination =
         next && next.startsWith("/") && !next.startsWith("//")
           ? next
-          : data.user.role === "ADMIN"
+          : user.role === "ADMIN"
             ? "/admin/dashboard"
             : "/menu";
       window.location.assign(destination);
     } catch {
-      setError("Network error while logging in.");
+      setError("Network error while logging in. Please check your connection.");
       addToast("Network error while logging in.", "error");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRequestResetCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendResetCode = async () => {
     setError(null);
     setInfoMessage(null);
     setLoading(true);
@@ -80,26 +113,37 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const data = await res.json();
+      const { data, rawText } = await safeReadJson(res);
       if (!res.ok) {
-        const msg = data?.error || "Could not send reset code.";
+        const msg =
+          (typeof data?.error === "string" && data.error) ||
+          (res.status >= 500
+            ? `Email server error (HTTP ${res.status}). Please check email service settings.`
+            : rawText.slice(0, 200) || `Could not send reset code (HTTP ${res.status}).`);
         setError(msg);
         addToast(msg, "error");
         return;
       }
 
       const msg =
-        data?.message ||
-        "If an account exists for that email, a 6-digit verification code has been sent.";
+        (typeof data?.message === "string" && data.message) ||
+        `A 6-digit verification code has been sent to ${email}.`;
       setInfoMessage(msg);
-      addToast("Check your email for the 6-digit verification code.", "info");
+      setResendCooldownSec(60);
+      addToast("Verification code sent! Check your inbox and spam folder.", "success");
       setView("forgot_reset");
     } catch {
-      setError("Network error while sending reset code.");
-      addToast("Network error while sending reset code.", "error");
+      const msg = "Network error while sending verification code. Please try again.";
+      setError(msg);
+      addToast(msg, "error");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRequestResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendResetCode();
   };
 
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
@@ -133,9 +177,11 @@ export function LoginForm() {
           confirmPassword: confirmNewPassword,
         }),
       });
-      const data = await res.json();
+      const { data } = await safeReadJson(res);
       if (!res.ok) {
-        const msg = data?.error || "Could not reset password.";
+        const msg =
+          (typeof data?.error === "string" && data.error) ||
+          `Could not reset password (HTTP ${res.status}).`;
         setError(msg);
         addToast(msg, "error");
         return;
@@ -157,8 +203,8 @@ export function LoginForm() {
   };
 
   return (
-    <div className="mx-auto mt-10 max-w-md">
-      <div className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
+    <div className="mx-auto mt-4 max-w-md sm:mt-10">
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-700 text-white">
             {view === "login" ? (
@@ -250,7 +296,7 @@ export function LoginForm() {
             </div>
 
             {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
                 {error}
               </div>
             ) : null}
@@ -286,7 +332,7 @@ export function LoginForm() {
             </div>
 
             {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
                 {error}
               </div>
             ) : null}
@@ -304,7 +350,7 @@ export function LoginForm() {
               Send Verification Code
             </button>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -350,12 +396,23 @@ export function LoginForm() {
             </div>
 
             <div>
-              <label
-                htmlFor="reset-code"
-                className="mb-1 block text-sm font-medium text-stone-700"
-              >
-                6-Digit Verification Code
-              </label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reset-code"
+                  className="block text-sm font-medium text-stone-700"
+                >
+                  6-Digit Verification Code
+                </label>
+                <button
+                  type="button"
+                  disabled={loading || resendCooldownSec > 0 || !email.trim()}
+                  onClick={() => void sendResetCode()}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline disabled:text-stone-400 disabled:no-underline"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  {resendCooldownSec > 0 ? `Resend (${resendCooldownSec}s)` : "Resend code"}
+                </button>
+              </div>
               <input
                 id="reset-code"
                 type="text"
@@ -434,7 +491,7 @@ export function LoginForm() {
             </div>
 
             {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
                 {error}
               </div>
             ) : null}
@@ -448,7 +505,7 @@ export function LoginForm() {
               Reset Password
             </button>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -469,7 +526,7 @@ export function LoginForm() {
                 }}
                 className="font-semibold text-amber-700 hover:underline"
               >
-                Request a new code
+                Change email
               </button>
             </div>
           </form>
@@ -478,7 +535,7 @@ export function LoginForm() {
         <p className="mt-6 text-center text-sm text-stone-600">
           New student or staff member?{" "}
           <Link href="/register" className="font-semibold text-amber-700 hover:underline">
-            Create a customer account
+            Create an account
           </Link>
         </p>
       </div>

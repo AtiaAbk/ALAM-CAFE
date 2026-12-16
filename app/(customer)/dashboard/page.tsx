@@ -92,7 +92,7 @@ export default function CustomerDashboardPage() {
 
   const fetchDashboard = useCallback(async () => {
     const res = await fetch("/api/customer/profile", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const data = await res.json();
 
     if (data.profile) {
@@ -251,7 +251,7 @@ export default function CustomerDashboardPage() {
       ) : null}
 
       {/* Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
             Total Orders
@@ -297,7 +297,7 @@ export default function CustomerDashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Customer Info & Refund QR */}
-        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs lg:col-span-5">
+        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <UserIcon className="h-5 w-5 text-amber-700" />
@@ -426,7 +426,7 @@ export default function CustomerDashboardPage() {
         </section>
 
         {/* Right: Order History */}
-        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs lg:col-span-7">
+        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-stone-900">Order History</h2>

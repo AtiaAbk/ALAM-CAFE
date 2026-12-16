@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   cafeName: "Institute Cafe",
   cafeContact: "cafe@institute.edu",
   pickupHoursStart: "08:00",
-  pickupHoursEnd: "18:00",
+  pickupHoursEnd: "21:20",
   cafeOpen: "true",
   paymentQrPath: "",
   paymentInstructions:
@@ -83,6 +83,18 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   notifyBrowser: "true",
   notifySound: "true",
 };
+
+export function formatTime12h(hhmm: string | null | undefined): string {
+  if (!hhmm) return "";
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!match) return hhmm;
+  const h24 = Number(match[1]);
+  const mins = match[2];
+  if (!Number.isFinite(h24) || h24 < 0 || h24 > 23) return hhmm;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${mins} ${period}`;
+}
 
 export const CURRENCY_SYMBOL = "RM";
 

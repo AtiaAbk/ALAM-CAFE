@@ -104,10 +104,11 @@ export default function AdminCustomersPage() {
       fetch("/api/admin/settings", { cache: "no-store" }),
     ]);
 
-    if (custRes.ok) {
-      const data = await custRes.json();
-      setCustomers(data.customers ?? []);
+    if (!custRes.ok) {
+      return false;
     }
+    const data = await custRes.json();
+    setCustomers(data.customers ?? []);
     if (settingsRes.ok) {
       const sData = await settingsRes.json();
       if (typeof sData?.settings?.refreshIntervalSec === "number") {
@@ -390,7 +391,198 @@ export default function AdminCustomersPage() {
           description="Registered customers will appear here."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-xs">
+        <>
+          {/* Mobile & Tablet Cards */}
+          <div className="space-y-3 lg:hidden">
+            {customers.map((c) => (
+              <div
+                key={c.id}
+                className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
+                  c.activeBellRing
+                    ? "border-amber-400 bg-amber-50/70"
+                    : "border-stone-200 bg-white"
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-stone-900">{c.name}</span>
+                      {c.activeBellRing ? (
+                        <span className="inline-flex animate-pulse items-center gap-1 rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                          <BellRing className="h-3 w-3" />
+                          Ringing
+                        </span>
+                      ) : null}
+                      {c.isFavorite ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                          Favorite
+                        </span>
+                      ) : null}
+                      {c.isBlacklisted ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-800">
+                          <Ban className="h-3 w-3" />
+                          Blacklisted
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="truncate text-xs text-stone-500">
+                      {c.email} {c.phone ? `· ${c.phone}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="text-right text-xs">
+                    <p className="font-mono font-bold text-stone-900">
+                      {formatCurrency(c.totalSpent)}
+                    </p>
+                    <p className="text-stone-500">
+                      {c.orderCount} orders{c.avgRatingGiven !== null ? ` · ${c.avgRatingGiven.toFixed(1)}★` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 px-3 py-2 text-xs">
+                  {editingAlamUserId === c.id ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={alamDraft}
+                        onChange={(e) => setAlamDraft(e.target.value)}
+                        placeholder="ALAM ID"
+                        className="w-32 rounded-lg border border-stone-300 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveAlamId(c.id)}
+                        className="rounded-lg bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAlamUserId(null)}
+                        className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-stone-500">ALAM ID:</span>
+                      <span className="font-mono font-semibold text-stone-800">
+                        {c.alamId || "Not set"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAlamUserId(c.id);
+                          setAlamDraft(c.alamId ?? "");
+                        }}
+                        className="rounded p-1 text-stone-400 hover:bg-stone-200 hover:text-stone-700"
+                        title="Edit ALAM ID"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {c.refundQrPath ? (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxPath(c.refundQrPath)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      Refund QR
+                    </button>
+                  ) : (
+                    <span className="text-stone-400">No Refund QR</span>
+                  )}
+                </div>
+
+                {c.latestPayment.orderId ? (
+                  <div className="rounded-xl border border-stone-200 bg-white p-2.5 text-xs space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          c.latestPayment.hasMadePayment
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {c.latestPayment.hasMadePayment ? "Paid" : "Unpaid"}
+                      </span>
+                      <span className="text-[11px] text-stone-600">
+                        {c.latestPayment.paymentStatusLabel}
+                      </span>
+                    </div>
+                    {c.latestPayment.foodItems.length > 0 ? (
+                      <p className="text-stone-700">
+                        {c.latestPayment.foodItems
+                          .map((it) => `${it.quantity}× ${it.name}`)
+                          .join(", ")}
+                      </p>
+                    ) : null}
+                    {c.latestPayment.paidAt ? (
+                      <p className="text-[11px] text-stone-400">
+                        {new Date(c.latestPayment.paidAt).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFavorite(c)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                      c.isFavorite
+                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                        : "border-stone-200 bg-white text-stone-700"
+                    }`}
+                  >
+                    <Star className="h-3.5 w-3.5" />
+                    {c.isFavorite ? "Unfavorite" : "Favorite"}
+                  </button>
+
+                  {c.isBlacklisted ? (
+                    <button
+                      type="button"
+                      onClick={() => handleUnblacklist(c)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Unblacklist
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBlacklistTarget(c);
+                        setBlacklistReason("");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      Blacklist
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setHistoryCustomer(c)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    Orders
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-xs lg:block">
           <table className="min-w-full divide-y divide-stone-200 text-sm">
             <thead className="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-stone-500">
               <tr>
@@ -602,7 +794,8 @@ export default function AdminCustomersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       <ConfirmDialog

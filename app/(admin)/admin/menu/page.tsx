@@ -306,7 +306,7 @@ export default function AdminMenuPage() {
           value={newCategoryName}
           onChange={(e) => setNewCategoryName(e.target.value)}
           placeholder="New category name (e.g. Breakfast, Cold Brew)"
-          className="min-w-60 flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+          className="w-full flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700 sm:min-w-60"
         />
         <button
           type="submit"
@@ -657,7 +657,7 @@ export default function AdminMenuPage() {
                 ) : (
                   <div className="space-y-2">
                     {itemVariants.map((variant, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
+                      <div key={idx} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                         <input
                           type="text"
                           placeholder="Label (e.g. Large)"
@@ -667,7 +667,7 @@ export default function AdminMenuPage() {
                             next[idx] = { ...next[idx], label: e.target.value };
                             setItemVariants(next);
                           }}
-                          className="flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="min-w-36 flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                         />
                         <input
                           type="number"
@@ -680,7 +680,7 @@ export default function AdminMenuPage() {
                             next[idx] = { ...next[idx], price: e.target.value };
                             setItemVariants(next);
                           }}
-                          className="w-28 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="w-24 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm sm:w-28"
                         />
                         <button
                           type="button"

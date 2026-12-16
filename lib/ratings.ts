@@ -1,3 +1,4 @@
+import { getCfEnv } from "./cf-env";
 import { prisma } from "./prisma";
 
 export interface ItemRatingSummary {
@@ -10,13 +11,45 @@ export interface ItemRatingSummary {
 
 /**
  * Computes item rating statistics excluding hidden reviews (§10).
- * Score = average of non-hidden ratings, weighted by count.
- * No ratings -> ranks last (weightedScore = -1).
- * Tie-break: more ratings first, then most recent rating.
+ * Uses SQL GROUP BY on Cloudflare D1 to avoid loading all ratings into JS memory.
  */
 export async function getMenuItemRatingSummaries(): Promise<
   Map<string, ItemRatingSummary>
 > {
+  const db = getCfEnv().DB;
+  if (db) {
+    const res = await db
+      .prepare(
+        'SELECT "menuItemId", SUM("stars") AS starSum, COUNT(*) AS cnt, MAX("createdAt") AS latestAt FROM "Rating" WHERE "isHidden" = 0 GROUP BY "menuItemId"'
+      )
+      .all<{
+        menuItemId: string;
+        starSum: number;
+        cnt: number;
+        latestAt: string | number | null;
+      }>();
+
+    const result = new Map<string, ItemRatingSummary>();
+    for (const row of res.results ?? []) {
+      const count = Number(row.cnt) || 0;
+      const sum = Number(row.starSum) || 0;
+      if (count <= 0) continue;
+      const rawAvg = sum / count;
+      const averageStars = Number(rawAvg.toFixed(1));
+      const weightedScore = rawAvg * (count / (count + 1));
+      const latestAt = row.latestAt ? new Date(row.latestAt) : null;
+      result.set(row.menuItemId, {
+        menuItemId: row.menuItemId,
+        averageStars,
+        ratingCount: count,
+        weightedScore,
+        latestRatingAt:
+          latestAt && !Number.isNaN(latestAt.getTime()) ? latestAt : null,
+      });
+    }
+    return result;
+  }
+
   const ratings = await prisma.rating.findMany({
     where: { isHidden: false },
     select: {
@@ -46,8 +79,6 @@ export async function getMenuItemRatingSummaries(): Promise<
     grouped.set(r.menuItemId, entry);
   }
 
-  // Bayesian / count-weighted score so higher star average with solid count wins
-  // Formula: avg * (count / (count + 1)) gives both average quality and count weight
   const result = new Map<string, ItemRatingSummary>();
   for (const [menuItemId, entry] of grouped.entries()) {
     const averageStars = Number((entry.sum / entry.count).toFixed(1));

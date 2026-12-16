@@ -30,7 +30,7 @@ export default function CustomerOrdersPage() {
 
   const fetchOrders = useCallback(async () => {
     const res = await fetch("/api/orders", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const data = await res.json();
     setOrders(data.orders ?? []);
     if (typeof data.dataRetentionDays === "number") {

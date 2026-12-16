@@ -35,6 +35,16 @@ export async function PATCH(
         },
         data: { isRead: true },
       });
+    } else {
+      await prisma.notification.updateMany({
+        where: {
+          userId: admin.id,
+          type: "CUSTOMER_BELL",
+          orderId: null,
+          isRead: false,
+        },
+        data: { isRead: true },
+      });
     }
 
     return NextResponse.json({ ring: updated });

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Save, ShieldCheck, Trash2, KeyRound, Loader2, Clock, Mail } from "lucide-react";
+import { Save, ShieldCheck, Trash2, KeyRound, Loader2, Clock, Mail, Send } from "lucide-react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
@@ -23,6 +23,10 @@ interface SettingsData {
   nextCleanupAt: string;
   notifyBrowser: boolean;
   notifySound: boolean;
+  emailProvider?: "auto" | "resend" | "brevo";
+  emailFrom?: string;
+  emailConfigured?: boolean;
+  emailSource?: "env" | "settings" | "none";
 }
 
 export default function AdminSettingsPage() {
@@ -34,7 +38,7 @@ export default function AdminSettingsPage() {
   const [cafeName, setCafeName] = useState("");
   const [cafeContact, setCafeContact] = useState("");
   const [pickupHoursStart, setPickupHoursStart] = useState("08:00");
-  const [pickupHoursEnd, setPickupHoursEnd] = useState("18:00");
+  const [pickupHoursEnd, setPickupHoursEnd] = useState("21:20");
   const [cafeOpen, setCafeOpen] = useState(true);
   const [paymentQrPath, setPaymentQrPath] = useState<string | null>(null);
   const [paymentInstructions, setPaymentInstructions] = useState("");
@@ -44,6 +48,15 @@ export default function AdminSettingsPage() {
   const [nextCleanupAt, setNextCleanupAt] = useState("");
   const [notifyBrowser, setNotifyBrowser] = useState(true);
   const [notifySound, setNotifySound] = useState(true);
+
+  // Email reset service
+  const [emailProvider, setEmailProvider] = useState<"auto" | "resend" | "brevo">("auto");
+  const [emailFrom, setEmailFrom] = useState("");
+  const [emailApiKey, setEmailApiKey] = useState("");
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [emailSource, setEmailSource] = useState<"env" | "settings" | "none">("none");
+  const [testEmailTo, setTestEmailTo] = useState("");
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // Admin account email & password
   const [adminEmail, setAdminEmail] = useState("");
@@ -82,6 +95,10 @@ export default function AdminSettingsPage() {
       setDataRetentionDays(s.dataRetentionDays);
       setNotifyBrowser(s.notifyBrowser);
       setNotifySound(s.notifySound);
+      setEmailProvider(s.emailProvider ?? "auto");
+      setEmailFrom(s.emailFrom ?? "");
+      setEmailConfigured(Boolean(s.emailConfigured));
+      setEmailSource(s.emailSource ?? "none");
       initializedRef.current = true;
     }
   }, []);
@@ -105,7 +122,10 @@ export default function AdminSettingsPage() {
       fetch("/api/admin/account", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data?.email) setAdminEmail(data.email);
+          if (data?.email) {
+            setAdminEmail(data.email);
+            setTestEmailTo((prev) => prev || data.email);
+          }
         })
         .catch(() => undefined),
     ]).finally(() => setLoading(false));
@@ -135,6 +155,9 @@ export default function AdminSettingsPage() {
           dataRetentionDays: Number(dataRetentionDays),
           notifyBrowser,
           notifySound,
+          emailProvider,
+          emailFrom,
+          ...(emailApiKey.trim() ? { emailApiKey: emailApiKey.trim() } : {}),
         }),
       });
       const data = await res.json();
@@ -144,6 +167,7 @@ export default function AdminSettingsPage() {
       }
       isDirtyRef.current = false;
       setIsDirty(false);
+      setEmailApiKey("");
       applySettings(data.settings, true);
       addToast("Settings saved.", "success");
     } catch {
@@ -206,6 +230,27 @@ export default function AdminSettingsPage() {
       addToast("Network error while changing password.", "error");
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    try {
+      const res = await fetch("/api/admin/email-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: testEmailTo || adminEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast(data?.error || "Failed to send test email.", "error");
+        return;
+      }
+      addToast(data?.message || "Test email sent!", "success");
+    } catch {
+      addToast("Network error while sending test email.", "error");
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -533,6 +578,123 @@ export default function AdminSettingsPage() {
             </button>
           </div>
         </section>
+
+        {/* Password Reset Email Service */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-4 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-stone-900">
+                Password Reset Email Service
+              </h2>
+              <p className="text-xs text-stone-500">
+                Required for &ldquo;Forgot password?&rdquo; 6-digit verification emails. Supports Resend or Brevo (free Gmail-friendly sender).
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                emailConfigured
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-red-100 text-red-800"
+              }`}
+            >
+              {emailConfigured
+                ? `Configured (${emailSource === "env" ? "Cloudflare Secret" : "Saved in Settings"})`
+                : "Not Configured"}
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-stone-700">
+                Email Provider
+              </label>
+              <select
+                value={emailProvider}
+                onChange={(e) => {
+                  markUserInteraction();
+                  markDirty();
+                  setEmailProvider(e.target.value as "auto" | "resend" | "brevo");
+                }}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+              >
+                <option value="auto">Auto-detect from API key</option>
+                <option value="brevo">Brevo (300 free emails/day)</option>
+                <option value="resend">Resend (requires verified domain)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-stone-700">
+                API Key {emailConfigured ? "(leave blank to keep current)" : ""}
+              </label>
+              <input
+                type="password"
+                value={emailApiKey}
+                onChange={(e) => {
+                  markUserInteraction();
+                  markDirty();
+                  setEmailApiKey(e.target.value);
+                }}
+                placeholder={emailConfigured ? "••••••••••••" : "re_... or xkeysib-..."}
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-1">
+              <label className="mb-1 block text-xs font-medium text-stone-700">
+                Sender Email (From)
+              </label>
+              <input
+                type="text"
+                value={emailFrom}
+                onChange={(e) => {
+                  markUserInteraction();
+                  markDirty();
+                  setEmailFrom(e.target.value);
+                }}
+                placeholder="Institute Cafe <your-email@gmail.com>"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="email"
+                value={testEmailTo}
+                onChange={(e) => {
+                  markUserInteraction();
+                  setTestEmailTo(e.target.value);
+                }}
+                placeholder="Test recipient email"
+                className="w-56 max-w-full rounded-xl border border-stone-300 px-3 py-1.5 text-xs outline-none focus:border-amber-700"
+              />
+              <button
+                type="button"
+                disabled={sendingTestEmail}
+                onClick={handleSendTestEmail}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-60"
+              >
+                {sendingTestEmail ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5 text-amber-700" />
+                )}
+                Send Test Email
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {isDirty ? "Save Email & Cafe Settings*" : "Save Email & Cafe Settings"}
+            </button>
+          </div>
+        </section>
       </form>
 
       {/* Admin Email & Password */}
@@ -586,7 +748,7 @@ export default function AdminSettingsPage() {
           </button>
         </form>
 
-        <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-4 sm:items-end">
+        <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
           <div>
             <label className="mb-1 block text-xs font-medium text-stone-700">
               Current Password

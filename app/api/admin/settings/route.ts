@@ -104,6 +104,23 @@ export async function PATCH(request: NextRequest) {
       updates.notifySound = body.notifySound ? "true" : "false";
     }
 
+    if (typeof body.emailProvider === "string") {
+      const p = body.emailProvider.trim().toLowerCase();
+      if (p === "auto" || p === "resend" || p === "brevo") {
+        updates.emailProvider = p;
+      }
+    }
+
+    if (typeof body.emailFrom === "string") {
+      updates.emailFrom = body.emailFrom.trim();
+    }
+
+    if (typeof body.emailApiKey === "string" && body.emailApiKey.trim().length > 0) {
+      updates.emailApiKey = body.emailApiKey.trim();
+    } else if (body.clearEmailApiKey === true) {
+      updates.emailApiKey = "";
+    }
+
     const settings = await updateSettings(updates);
     return NextResponse.json({ settings });
   } catch (error) {

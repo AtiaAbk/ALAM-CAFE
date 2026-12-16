@@ -194,9 +194,9 @@ export async function POST(request: NextRequest) {
 
     for (const reqItem of rawItems) {
       const qty = Number(reqItem?.quantity);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+      if (!Number.isInteger(qty) || qty < 1) {
         return NextResponse.json(
-          { error: "Each item quantity must be between 1 and 50." },
+          { error: "Each item quantity must be at least 1." },
           { status: 400 }
         );
       }

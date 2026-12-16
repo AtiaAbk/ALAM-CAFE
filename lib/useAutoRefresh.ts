@@ -82,8 +82,8 @@ function isUserInteracting(): boolean {
 }
 
 export interface UseAutoRefreshOptions {
-  /** Callback invoked on each refresh tick. Can optionally return a new intervalSec. */
-  onRefresh: () => Promise<number | void> | number | void;
+  /** Callback invoked on each refresh tick. Can return a new intervalSec, or false to signal a transient failure. */
+  onRefresh: () => Promise<number | boolean | void> | number | boolean | void;
   /** Initial polling interval in seconds (defaults to 10). */
   intervalSec?: number;
   /** Whether auto-refresh is enabled (defaults to true). */
@@ -109,6 +109,8 @@ export function useAutoRefresh({
   const inFlightRef = useRef(false);
   const unmountedRef = useRef(false);
   const deferredRef = useRef(false);
+  const consecutiveErrorsRef = useRef(0);
+  const lastSuccessAtRef = useRef(Date.now());
 
   useEffect(() => {
     setIntervalSec(initialIntervalSec);
@@ -124,10 +126,19 @@ export function useAutoRefresh({
 
   const executeRefresh = useCallback(async () => {
     if (inFlightRef.current || unmountedRef.current) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return;
+    }
     inFlightRef.current = true;
     setIsRefreshing(true);
     try {
       const nextInterval = await onRefreshRef.current();
+      if (nextInterval === false) {
+        consecutiveErrorsRef.current = Math.min(4, consecutiveErrorsRef.current + 1);
+        return;
+      }
+      consecutiveErrorsRef.current = 0;
+      lastSuccessAtRef.current = Date.now();
       if (!unmountedRef.current) {
         setLastUpdated(new Date());
         if (typeof nextInterval === "number" && Number.isFinite(nextInterval) && nextInterval >= 3) {
@@ -136,6 +147,7 @@ export function useAutoRefresh({
         }
       }
     } catch (err) {
+      consecutiveErrorsRef.current = Math.min(4, consecutiveErrorsRef.current + 1);
       console.error("[AutoRefresh] Refresh error:", err);
     } finally {
       inFlightRef.current = false;
@@ -149,14 +161,27 @@ export function useAutoRefresh({
     clearScheduledTimer();
     if (!enabled || unmountedRef.current) return;
 
-    const intervalMs = intervalMsRef.current;
+    // Pause polling completely while tab is hidden/minimized to conserve Worker CPU 24/7
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
+
+    const baseMs = intervalMsRef.current;
+    const backoffFactor = Math.pow(2, consecutiveErrorsRef.current);
+    const effectiveIntervalMs = Math.min(60_000, baseMs * backoffFactor);
+
     const now = Date.now();
     const elapsed = Math.max(0, now - anchorRef.current);
-    const remainder = elapsed % intervalMs;
-    const delayMs = remainder === 0 ? intervalMs : intervalMs - remainder;
+    const remainder = elapsed % effectiveIntervalMs;
+    const rawDelay = remainder === 0 ? effectiveIntervalMs : effectiveIntervalMs - remainder;
+    const delayMs = Math.max(1000, rawDelay);
 
     timerRef.current = setTimeout(async () => {
       if (unmountedRef.current || !enabled) return;
+
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
 
       if (isUserInteracting()) {
         deferredRef.current = true;
@@ -165,6 +190,9 @@ export function useAutoRefresh({
         const waitForIdle = () => {
           clearScheduledTimer();
           if (unmountedRef.current || !enabled) return;
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+            return;
+          }
           timerRef.current = setTimeout(async () => {
             if (unmountedRef.current || !enabled) return;
             if (isUserInteracting()) {
@@ -192,6 +220,7 @@ export function useAutoRefresh({
   const refreshNow = useCallback(async () => {
     clearScheduledTimer();
     deferredRef.current = false;
+    consecutiveErrorsRef.current = 0;
     setIsPaused(false);
     await executeRefresh();
     anchorRef.current = Date.now();
@@ -206,11 +235,42 @@ export function useAutoRefresh({
       scheduleNextTick();
     }
 
+    const handleVisibilityOrOnline = () => {
+      if (unmountedRef.current || !enabled) return;
+      if (document.visibilityState === "hidden") {
+        clearScheduledTimer();
+        return;
+      }
+      // Tab became visible or network reconnected: immediately catch up if stale
+      const staleMs = Date.now() - lastSuccessAtRef.current;
+      if (staleMs >= Math.min(3000, intervalMsRef.current) && !isUserInteracting()) {
+        void executeRefresh().then(() => {
+          anchorRef.current = Date.now();
+          scheduleNextTick();
+        });
+      } else {
+        scheduleNextTick();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityOrOnline);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", handleVisibilityOrOnline);
+    }
+
     return () => {
       unmountedRef.current = true;
       clearScheduledTimer();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityOrOnline);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", handleVisibilityOrOnline);
+      }
     };
-  }, [enabled, scheduleNextTick, clearScheduledTimer]);
+  }, [enabled, scheduleNextTick, clearScheduledTimer, executeRefresh]);
 
   return {
     lastUpdated,

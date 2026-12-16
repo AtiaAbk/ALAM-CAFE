@@ -13,6 +13,11 @@ import {
   UserPlus,
   UtensilsCrossed,
   Trash2,
+  BellRing,
+  CreditCard,
+  QrCode,
+  Receipt,
+  Check,
 } from "lucide-react";
 import { ORDER_STATUS, ORDER_STATUS_LABELS, OrderStatus } from "@/lib/constants";
 import { StorageCleanupBanner } from "@/components/StorageCleanupBanner";
@@ -89,12 +94,41 @@ interface CustomerOption {
   isFavorite: boolean;
 }
 
+interface BellAlertRow {
+  id: string;
+  createdAt: string;
+  customer: {
+    id: string;
+    name: string;
+    email: string;
+    alamId: string | null;
+    refundQrPath: string | null;
+  };
+  latestPayment: {
+    hasMadePayment: boolean;
+    paymentStatusLabel: string;
+    orderId: string | null;
+    orderStatus: string | null;
+    total: number | null;
+    paidAt: string | null;
+    paymentScreenshotPath: string | null;
+    foodItems: {
+      name: string;
+      variant: string | null;
+      quantity: number;
+      unitPrice: number;
+    }[];
+  };
+}
+
 const ALL_STATUSES = Object.values(ORDER_STATUS);
 
 export default function AdminDashboardPage() {
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [bellAlerts, setBellAlerts] = useState<BellAlertRow[]>([]);
+  const [acknowledgingBellId, setAcknowledgingBellId] = useState<string | null>(null);
   const [summary, setSummary] = useState<SummaryData>({
     awaitingReview: 0,
     inProgress: 0,
@@ -137,9 +171,10 @@ export default function AdminDashboardPage() {
     const res = await fetch(`/api/admin/orders?${params.toString()}`, {
       cache: "no-store",
     });
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const data = await res.json();
     setOrders(data.orders ?? []);
+    setBellAlerts(data.bellAlerts ?? []);
     if (data.summary) setSummary(data.summary);
     if (data.leaderboard) setLeaderboard(data.leaderboard);
     if (data.customers) setCustomers(data.customers);
@@ -162,6 +197,23 @@ export default function AdminDashboardPage() {
     setSelectedStatuses((prev) =>
       prev.includes(st) ? prev.filter((s) => s !== st) : [...prev, st]
     );
+  };
+
+  const handleAcknowledgeBell = async (bellId: string, customerName: string) => {
+    setAcknowledgingBellId(bellId);
+    try {
+      const res = await fetch(`/api/admin/bell/${bellId}`, {
+        method: "PATCH",
+      });
+      if (!res.ok) {
+        addToast("Failed to dismiss bell alert.", "error");
+        return;
+      }
+      addToast(`Acknowledged bell from ${customerName}.`, "info");
+      await fetchDashboard();
+    } finally {
+      setAcknowledgingBellId(null);
+    }
   };
 
   return (
@@ -217,8 +269,144 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* Live Customer Bell Alerts */}
+      {bellAlerts.length > 0 ? (
+        <section className="space-y-3 rounded-2xl border-2 border-amber-400 bg-amber-50/90 p-4 shadow-md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 shrink-0 animate-bounce items-center justify-center rounded-full bg-amber-600 text-white">
+                <BellRing className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-amber-950">
+                  Customers Ringing Bell ({bellAlerts.length})
+                </h2>
+                <p className="text-xs text-amber-800">
+                  See payment status, ordered food, payment date &amp; time, or refund QR.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/customers"
+              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              View in Customers →
+            </Link>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {bellAlerts.map((ring) => {
+              const lp = ring.latestPayment;
+              return (
+                <div
+                  key={ring.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-amber-300 bg-white p-3.5 shadow-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-base font-bold text-stone-900">
+                            {ring.customer.name}
+                          </span>
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                            ALAM ID: {ring.customer.alamId || "Not set"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-500">
+                          Rang at {new Date(ring.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={acknowledgingBellId === ring.id}
+                        onClick={() => handleAcknowledgeBell(ring.id, ring.customer.name)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-60"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Dismiss
+                      </button>
+                    </div>
+
+                    <div className="space-y-1 rounded-lg bg-stone-50 p-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            lp.hasMadePayment
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
+                        >
+                          <CreditCard className="h-3 w-3" />
+                          {lp.hasMadePayment ? "Payment Made" : "Not Paid"} —{" "}
+                          {lp.paymentStatusLabel}
+                        </span>
+                        {lp.total !== null ? (
+                          <span className="font-mono font-bold text-stone-900">
+                            {formatCurrency(lp.total)}
+                          </span>
+                        ) : null}
+                      </div>
+                      {lp.foodItems.length > 0 ? (
+                        <p className="text-stone-700">
+                          <span className="font-semibold">Food: </span>
+                          {lp.foodItems
+                            .map(
+                              (it) =>
+                                `${it.quantity}× ${it.name}${it.variant ? ` (${it.variant})` : ""}`
+                            )
+                            .join(", ")}
+                        </p>
+                      ) : (
+                        <p className="text-stone-500">No food order found yet.</p>
+                      )}
+                      {lp.paidAt ? (
+                        <p className="text-[11px] text-stone-500">
+                          Payment Date &amp; Time: {new Date(lp.paidAt).toLocaleString()}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {lp.orderId ? (
+                      <Link
+                        href={`/admin/orders/${lp.orderId}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        Order #{lp.orderId.slice(-8)}
+                      </Link>
+                    ) : null}
+                    {lp.paymentScreenshotPath ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxPath(lp.paymentScreenshotPath)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800 hover:bg-sky-100"
+                      >
+                        <Receipt className="h-3.5 w-3.5" />
+                        Payment Proof
+                      </button>
+                    ) : null}
+                    {ring.customer.refundQrPath ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxPath(ring.customer.refundQrPath)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        Refund QR
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {/* b) Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
             Awaiting Review
@@ -438,7 +626,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <StatusBadge status={order.status} />
                       <span className="font-mono text-lg font-extrabold text-amber-800">
                         {formatCurrency(order.total)}

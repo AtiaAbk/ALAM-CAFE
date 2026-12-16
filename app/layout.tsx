@@ -30,6 +30,10 @@ function fallbackSettings(): CafeSettings {
     nextCleanupAt: new Date(now.getTime() + 7 * 86400_000).toISOString(),
     notifyBrowser: true,
     notifySound: true,
+    emailProvider: "auto",
+    emailFrom: "",
+    emailConfigured: false,
+    emailSource: "none",
   };
 }
 
@@ -44,7 +48,7 @@ export default async function RootLayout({
 
   try {
     const [resolvedSession, resolvedSettings] = await Promise.all([
-      getSession().catch((err) => {
+      getSession({ allowTokenFallback: true }).catch((err) => {
         console.error("[RootLayout] getSession failed:", err);
         return null;
       }),
@@ -61,7 +65,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-stone-50 text-stone-900">
+      <body className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900">
         <ToastProvider>
           <AppHeader
             user={
@@ -77,7 +81,7 @@ export default async function RootLayout({
             cafeName={settings.cafeName}
             refreshIntervalSec={settings.refreshIntervalSec}
           />
-          <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+          <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
         </ToastProvider>
       </body>
     </html>

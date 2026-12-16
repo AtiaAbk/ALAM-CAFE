@@ -15,15 +15,23 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const globalForSecret = globalThis as unknown as {
+  __alamCachedSecretKey?: Uint8Array;
+};
+
 /**
  * Resolves the HMAC key for session cookies without falling back to a hardcoded
  * production secret. When AUTH_SECRET is omitted, a 256-bit random key is
- * persisted once in the private Cloudflare D1 database.
+ * persisted once in the private Cloudflare D1 database and cached per isolate.
  */
 async function getSecretKey(): Promise<Uint8Array> {
   const envSecret = getEnvVar("AUTH_SECRET");
   if (envSecret) {
     return new TextEncoder().encode(envSecret);
+  }
+
+  if (globalForSecret.__alamCachedSecretKey) {
+    return globalForSecret.__alamCachedSecretKey;
   }
 
   const db = getCfEnv().DB;
@@ -33,7 +41,9 @@ async function getSecretKey(): Promise<Uint8Array> {
         .prepare('SELECT "secret" FROM "_AppSecret" WHERE "id" = 1')
         .first<{ secret: string }>();
       if (existing?.secret && existing.secret.length >= 32) {
-        return new TextEncoder().encode(existing.secret);
+        const keyBytes = new TextEncoder().encode(existing.secret);
+        globalForSecret.__alamCachedSecretKey = keyBytes;
+        return keyBytes;
       }
     } catch {
       // "_AppSecret" may not exist yet on first cold request before ensureD1Schema().
@@ -54,10 +64,11 @@ async function getSecretKey(): Promise<Uint8Array> {
     ]);
 
     const stored = results[2]?.results?.[0]?.secret;
-    if (typeof stored === "string" && stored.length >= 32) {
-      return new TextEncoder().encode(stored);
-    }
-    return new TextEncoder().encode(generated);
+    const finalSecret =
+      typeof stored === "string" && stored.length >= 32 ? stored : generated;
+    const keyBytes = new TextEncoder().encode(finalSecret);
+    globalForSecret.__alamCachedSecretKey = keyBytes;
+    return keyBytes;
   }
 
   if (process.env.NODE_ENV === "production") {

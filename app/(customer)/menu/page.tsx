@@ -6,6 +6,7 @@ import {
   Search,
   Star,
   Plus,
+  Minus,
   ShoppingBag,
   Award,
   Ban,
@@ -16,8 +17,16 @@ import { UploadedImage } from "@/components/UploadedImage";
 import { EmptyState } from "@/components/EmptyState";
 import { RefreshStatusBar } from "@/components/RefreshStatusBar";
 import { useToast } from "@/components/ToastProvider";
-import { addToCart, CART_UPDATED_EVENT, getCartCount, readCart } from "@/lib/cart";
-import { formatCurrency } from "@/lib/constants";
+import {
+  addToCart,
+  CART_UPDATED_EVENT,
+  CartItem,
+  getCartCount,
+  getCartTotal,
+  readCart,
+  updateCartQuantity,
+} from "@/lib/cart";
+import { formatCurrency, formatTime12h } from "@/lib/constants";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 interface Variant {
@@ -74,11 +83,18 @@ export default function CustomerMenuPage() {
   const [search, setSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartCount, setCartCount] = useState(0);
+  const [cartTotal, setCartTotal] = useState(0);
   const [intervalSec, setIntervalSec] = useState(10);
 
   useEffect(() => {
-    const sync = () => setCartCount(getCartCount(readCart()));
+    const sync = () => {
+      const items = readCart();
+      setCartItems(items);
+      setCartCount(getCartCount(items));
+      setCartTotal(getCartTotal(items));
+    };
     sync();
     window.addEventListener(CART_UPDATED_EVENT, sync);
     return () => window.removeEventListener(CART_UPDATED_EVENT, sync);
@@ -86,7 +102,7 @@ export default function CustomerMenuPage() {
 
   const fetchMenu = useCallback(async () => {
     const res = await fetch("/api/menu", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const json: MenuResponse = await res.json();
     setData(json);
     if (typeof json.settings?.refreshIntervalSec === "number") {
@@ -152,6 +168,8 @@ export default function CustomerMenuPage() {
     const chosenVariant = item.variants.find((v) => v.id === chosenVariantId);
     const displayPrice = chosenVariant ? chosenVariant.price : item.basePrice;
     const disabled = !item.isAvailable || Boolean(data?.user.isBlacklisted);
+    const cartKey = `${item.id}:${chosenVariantId || "base"}`;
+    const inCartQty = cartItems.find((c) => c.key === cartKey)?.quantity ?? 0;
 
     return (
       <div
@@ -250,19 +268,43 @@ export default function CustomerMenuPage() {
           ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleAdd(item)}
-          disabled={disabled}
-          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
-        >
-          <Plus className="h-4 w-4" />
-          {!item.isAvailable
-            ? "Sold Out"
-            : data?.user.isBlacklisted
-              ? "Ordering Blocked"
-              : "Add to Cart"}
-        </button>
+        {inCartQty > 0 && !disabled ? (
+          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-1.5">
+            <button
+              type="button"
+              onClick={() => updateCartQuantity(cartKey, inCartQty - 1)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-stone-800 shadow-2xs hover:bg-stone-100"
+              aria-label={`Remove one ${item.name}`}
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="text-sm font-bold text-amber-950">
+              {inCartQty} in cart
+            </span>
+            <button
+              type="button"
+              onClick={() => handleAdd(item)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-700 text-white shadow-2xs hover:bg-amber-800"
+              aria-label={`Add one more ${item.name}`}
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleAdd(item)}
+            disabled={disabled}
+            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
+          >
+            <Plus className="h-4 w-4" />
+            {!item.isAvailable
+              ? "Sold Out"
+              : data?.user.isBlacklisted
+                ? "Ordering Blocked"
+                : "Add to Cart"}
+          </button>
+        )}
       </div>
     );
   };
@@ -274,7 +316,7 @@ export default function CustomerMenuPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${cartCount > 0 ? "pb-20 lg:pb-0" : ""}`}>
       {/* Blacklist banner */}
       {data.user.isBlacklisted ? (
         <div
@@ -300,7 +342,8 @@ export default function CustomerMenuPage() {
           <Clock className="h-5 w-5 shrink-0 text-amber-700" />
           <span>
             The cafe is currently closed for new orders. Pickup hours are{" "}
-            {data.settings.pickupHoursStart} – {data.settings.pickupHoursEnd}.
+            {formatTime12h(data.settings.pickupHoursStart)} –{" "}
+            {formatTime12h(data.settings.pickupHoursEnd)}.
           </span>
         </div>
       ) : null}
@@ -310,7 +353,8 @@ export default function CustomerMenuPage() {
         <div>
           <h1 className="text-2xl font-bold text-stone-900">Cafe Menu</h1>
           <p className="text-sm text-stone-500">
-            Pickup hours: {data.settings.pickupHoursStart} – {data.settings.pickupHoursEnd}
+            Pickup hours: {formatTime12h(data.settings.pickupHoursStart)} –{" "}
+            {formatTime12h(data.settings.pickupHoursEnd)}
           </p>
         </div>
 
@@ -346,11 +390,11 @@ export default function CustomerMenuPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           <button
             type="button"
             onClick={() => setSelectedCategoryId("ALL")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               selectedCategoryId === "ALL"
                 ? "bg-amber-700 text-white"
                 : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
@@ -363,7 +407,7 @@ export default function CustomerMenuPage() {
               key={c.id}
               type="button"
               onClick={() => setSelectedCategoryId(c.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 selectedCategoryId === c.id
                   ? "bg-amber-700 text-white"
                   : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
@@ -411,6 +455,30 @@ export default function CustomerMenuPage() {
           ))}
         </div>
       )}
+
+      {cartCount > 0 ? (
+        <div className="fixed inset-x-3 bottom-3 z-30 lg:hidden">
+          <Link
+            href="/checkout"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-stone-900 px-4 py-3 text-white shadow-xl"
+          >
+            <div className="flex items-center gap-2.5">
+              <ShoppingBag className="h-5 w-5 text-amber-400" />
+              <span className="text-sm font-semibold">
+                {cartCount} {cartCount === 1 ? "item" : "items"} in cart
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-bold text-amber-300">
+                {formatCurrency(cartTotal)}
+              </span>
+              <span className="rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-bold text-white">
+                Checkout →
+              </span>
+            </div>
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

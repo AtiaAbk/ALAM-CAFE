@@ -133,9 +133,26 @@ const SCHEMA_STATEMENTS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS "Rating_orderId_menuItemId_key" ON "Rating"("orderId", "menuItemId")`,
   `CREATE INDEX IF NOT EXISTS "PasswordResetCode_email_createdAt_idx" ON "PasswordResetCode"("email", "createdAt")`,
   `CREATE INDEX IF NOT EXISTS "CustomerBellRing_customerId_acknowledgedAt_createdAt_idx" ON "CustomerBellRing"("customerId", "acknowledgedAt", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "User_role_isFavorite_createdAt_idx" ON "User"("role", "isFavorite", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "Order_customerId_createdAt_idx" ON "Order"("customerId", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "Order_status_createdAt_idx" ON "Order"("status", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "Notification_userId_isRead_createdAt_idx" ON "Notification"("userId", "isRead", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "Rating_isHidden_menuItemId_idx" ON "Rating"("isHidden", "menuItemId")`,
 ];
 
 export async function ensureD1Schema(db: D1Database): Promise<void> {
+  // Fast single-query check on warm databases
+  try {
+    const marker = await db
+      .prepare(`SELECT "value" FROM "Setting" WHERE "key" = 'schemaMigrationV5' LIMIT 1`)
+      .first<{ value: string }>();
+    if (marker?.value === "1") {
+      return;
+    }
+  } catch {
+    // "Setting" table may not exist yet on an empty database
+  }
+
   const [bellTable, resetTable, userTable] = await Promise.all([
     db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'CustomerBellRing'")
@@ -152,23 +169,37 @@ export async function ensureD1Schema(db: D1Database): Promise<void> {
   const hasRefundQrCol = userSql.includes("refundqrpath");
 
   if (
-    bellTable?.name === "CustomerBellRing" &&
-    resetTable?.name === "PasswordResetCode" &&
-    hasRefundQrCol
+    !bellTable?.name ||
+    !resetTable?.name ||
+    !hasRefundQrCol ||
+    !userTable
   ) {
-    return;
-  }
+    await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
 
-  await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
-
-  if (userTable && !hasRefundQrCol) {
-    try {
-      await db.prepare(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`).run();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!msg.toLowerCase().includes("duplicate column")) {
-        throw err;
+    if (userTable && !hasRefundQrCol) {
+      try {
+        await db.prepare(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`).run();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!msg.toLowerCase().includes("duplicate column")) {
+          throw err;
+        }
       }
     }
+  } else {
+    // Ensure new performance indexes exist even if tables already existed
+    const indexStatements = SCHEMA_STATEMENTS.filter((s) =>
+      s.startsWith("CREATE INDEX") || s.startsWith("CREATE UNIQUE INDEX")
+    );
+    await db.batch(indexStatements.map((sql) => db.prepare(sql)));
   }
+
+  await db.batch([
+    db.prepare(
+      `UPDATE "Setting" SET "value" = '21:20' WHERE "key" = 'pickupHoursEnd' AND "value" = '18:00'`
+    ),
+    db.prepare(
+      `INSERT OR REPLACE INTO "Setting" ("key", "value") VALUES ('schemaMigrationV5', '1')`
+    ),
+  ]);
 }
