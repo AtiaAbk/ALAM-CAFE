@@ -25,6 +25,11 @@ export default function ErrorPage({
         An unexpected error occurred while loading this page. Try refreshing or
         returning to the cafe portal.
       </p>
+      {error?.message ? (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 font-mono text-xs text-red-800 break-words">
+          {error.message}
+        </p>
+      ) : null}
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button
           type="button"
@@ -33,6 +38,13 @@ export default function ErrorPage({
         >
           <RefreshCw className="h-4 w-4" />
           Try Again
+        </button>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+        >
+          Hard Reload
         </button>
         <Link
           href="/"

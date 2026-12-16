@@ -416,8 +416,8 @@ export default function AdminDashboardPage() {
                           #{order.id.slice(-8)}
                         </span>
                         <span>·</span>
-                        <span>Account: {order.customer.name}</span>
-                        {order.customer.isFavorite ? (
+                        <span>Account: {order.customer?.name ?? "Customer"}</span>
+                        {order.customer?.isFavorite ? (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
                             <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                             Favorite
@@ -464,7 +464,7 @@ export default function AdminDashboardPage() {
                   {/* Items & totals */}
                   <div className="rounded-xl bg-stone-50 p-3 text-sm">
                     <ul className="space-y-1">
-                      {order.items.map((item) => (
+                      {(order.items ?? []).map((item) => (
                         <li
                           key={item.id}
                           className="flex items-center justify-between text-stone-800"

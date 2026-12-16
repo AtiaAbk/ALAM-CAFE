@@ -136,27 +136,37 @@ const SCHEMA_STATEMENTS = [
 ];
 
 export async function ensureD1Schema(db: D1Database): Promise<void> {
-  const [bellTable, refundCol] = await Promise.all([
+  const [bellTable, resetTable, userColsResult] = await Promise.all([
     db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'CustomerBellRing'")
       .first<{ name: string }>(),
     db
-      .prepare("SELECT name FROM pragma_table_info('User') WHERE name = 'refundQrPath'")
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'PasswordResetCode'")
       .first<{ name: string }>(),
+    db.prepare(`PRAGMA table_info("User")`).all<{ name: string }>(),
   ]);
 
-  if (bellTable?.name === "CustomerBellRing" && refundCol?.name === "refundQrPath") {
+  const userCols = userColsResult.results ?? [];
+  const hasRefundQrCol = userCols.some((c) => c.name === "refundQrPath");
+
+  if (
+    bellTable?.name === "CustomerBellRing" &&
+    resetTable?.name === "PasswordResetCode" &&
+    hasRefundQrCol
+  ) {
     return;
   }
 
-  const userTable = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'User'")
-    .first<{ name: string }>();
+  await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
 
-  const statements = [...SCHEMA_STATEMENTS];
-  if (userTable?.name === "User" && refundCol?.name !== "refundQrPath") {
-    statements.push(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`);
+  if (userCols.length > 0 && !hasRefundQrCol) {
+    try {
+      await db.prepare(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`).run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.toLowerCase().includes("duplicate column")) {
+        throw err;
+      }
+    }
   }
-
-  await db.batch(statements.map((sql) => db.prepare(sql)));
 }

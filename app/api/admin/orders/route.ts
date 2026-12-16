@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ORDER_STATUS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { compareByPopularity, getMenuItemRatingSummaries } from "@/lib/ratings";
-import { summarizeLatestOrderPayment } from "@/app/api/admin/customers/route";
+import { summarizeLatestOrderPayment } from "@/lib/payment-summary";
 
 export const runtime = "nodejs";
 
