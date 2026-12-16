@@ -2,6 +2,8 @@ import { PrismaClient } from "./generated/prisma/client";
 import { PrismaD1 } from "@prisma/adapter-d1";
 import { getCfEnv } from "./cf-env";
 
+const clientCache = new WeakMap<object, PrismaClient>();
+
 export function getPrisma(): PrismaClient {
   const db = getCfEnv().DB;
   if (!db) {
@@ -9,11 +11,17 @@ export function getPrisma(): PrismaClient {
       "Cloudflare D1 binding `DB` is not configured. Check cloudflare.config.ts."
     );
   }
+  const existing = clientCache.get(db);
+  if (existing) {
+    return existing;
+  }
   const adapter = new PrismaD1(db);
-  return new PrismaClient({
+  const client = new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
+  clientCache.set(db, client);
+  return client;
 }
 
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {

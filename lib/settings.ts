@@ -19,6 +19,12 @@ export interface CafeSettings {
 
 export async function ensureDefaultSettings(): Promise<void> {
   const existing = await prisma.setting.findMany();
+  await insertMissingDefaultSettings(existing);
+}
+
+async function insertMissingDefaultSettings(
+  existing: { key: string; value: string }[]
+): Promise<{ key: string; value: string }[]> {
   const existingKeys = new Set(existing.map((s) => s.key));
 
   const missingEntries: [string, string][] = Object.entries(DEFAULT_SETTINGS).filter(
@@ -38,12 +44,18 @@ export async function ensureDefaultSettings(): Promise<void> {
         })
       )
     );
+    return [
+      ...existing,
+      ...missingEntries.map(([key, value]) => ({ key, value })),
+    ];
   }
+
+  return existing;
 }
 
 export async function getSettings(): Promise<CafeSettings> {
-  await ensureDefaultSettings();
-  const rows = await prisma.setting.findMany();
+  const initialRows = await prisma.setting.findMany();
+  const rows = await insertMissingDefaultSettings(initialRows);
   const map = new Map(rows.map((r) => [r.key, r.value]));
 
   const get = (key: string) => map.get(key) ?? DEFAULT_SETTINGS[key] ?? "";

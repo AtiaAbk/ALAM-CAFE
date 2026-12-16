@@ -136,18 +136,20 @@ const SCHEMA_STATEMENTS = [
 ];
 
 export async function ensureD1Schema(db: D1Database): Promise<void> {
-  const [bellTable, resetTable, userColsResult] = await Promise.all([
+  const [bellTable, resetTable, userTable] = await Promise.all([
     db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'CustomerBellRing'")
       .first<{ name: string }>(),
     db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'PasswordResetCode'")
       .first<{ name: string }>(),
-    db.prepare(`PRAGMA table_info("User")`).all<{ name: string }>(),
+    db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'User'")
+      .first<{ sql: string | null }>(),
   ]);
 
-  const userCols = userColsResult.results ?? [];
-  const hasRefundQrCol = userCols.some((c) => c.name === "refundQrPath");
+  const userSql = (userTable?.sql ?? "").toLowerCase();
+  const hasRefundQrCol = userSql.includes("refundqrpath");
 
   if (
     bellTable?.name === "CustomerBellRing" &&
@@ -159,7 +161,7 @@ export async function ensureD1Schema(db: D1Database): Promise<void> {
 
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
 
-  if (userCols.length > 0 && !hasRefundQrCol) {
+  if (userTable && !hasRefundQrCol) {
     try {
       await db.prepare(`ALTER TABLE "User" ADD COLUMN "refundQrPath" TEXT`).run();
     } catch (err) {
