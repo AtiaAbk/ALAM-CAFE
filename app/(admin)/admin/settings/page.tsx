@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Save, ShieldCheck, Trash2, KeyRound, Loader2, Clock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Save, ShieldCheck, Trash2, KeyRound, Loader2, Clock, Mail } from "lucide-react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
@@ -25,6 +26,7 @@ interface SettingsData {
 }
 
 export default function AdminSettingsPage() {
+  const router = useRouter();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -43,7 +45,10 @@ export default function AdminSettingsPage() {
   const [notifyBrowser, setNotifyBrowser] = useState(true);
   const [notifySound, setNotifySound] = useState(true);
 
-  // Password change
+  // Admin account email & password
+  const [adminEmail, setAdminEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [updatingEmail, setUpdatingEmail] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -95,7 +100,15 @@ export default function AdminSettingsPage() {
   );
 
   useEffect(() => {
-    fetchSettings(true).finally(() => setLoading(false));
+    Promise.all([
+      fetchSettings(true),
+      fetch("/api/admin/account", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.email) setAdminEmail(data.email);
+        })
+        .catch(() => undefined),
+    ]).finally(() => setLoading(false));
   }, [fetchSettings]);
 
   const { lastUpdated, isRefreshing, isPaused, refreshNow } = useAutoRefresh({
@@ -137,6 +150,33 @@ export default function AdminSettingsPage() {
       addToast("Network error while saving settings.", "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEmailUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpdatingEmail(true);
+    try {
+      const res = await fetch("/api/admin/account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail, currentPassword: emailPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        addToast(data?.error || "Unable to update admin email.", "error");
+        return;
+      }
+      if (data?.email) {
+        setAdminEmail(data.email);
+      }
+      setEmailPassword("");
+      router.refresh();
+      addToast("Admin email updated successfully.", "success");
+    } catch {
+      addToast("Network error while updating admin email.", "error");
+    } finally {
+      setUpdatingEmail(false);
     }
   };
 
@@ -495,12 +535,56 @@ export default function AdminSettingsPage() {
         </section>
       </form>
 
-      {/* Admin Password Change */}
-      <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
-        <div className="mb-4 flex items-center gap-2">
+      {/* Admin Email & Password */}
+      <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+        <div className="flex items-center gap-2">
           <KeyRound className="h-5 w-5 text-amber-700" />
-          <h2 className="text-base font-semibold text-stone-900">Change Admin Password</h2>
+          <h2 className="text-base font-semibold text-stone-900">Admin Email &amp; Password</h2>
         </div>
+
+        <form
+          onSubmit={handleEmailUpdate}
+          className="grid gap-4 border-b border-stone-100 pb-6 sm:grid-cols-3 sm:items-end"
+        >
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">
+              Admin Login Email
+            </label>
+            <input
+              type="email"
+              required
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              placeholder="admin@example.com"
+              className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">
+              Current Password (Required)
+            </label>
+            <input
+              type="password"
+              required
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              placeholder="Confirm with password"
+              className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={updatingEmail}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-60"
+          >
+            {updatingEmail ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Mail className="h-4 w-4 text-amber-700" />
+            )}
+            Update Admin Email
+          </button>
+        </form>
 
         <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-4 sm:items-end">
           <div>

@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
-import { ensureBootstrap } from "@/lib/bootstrap";
-import { validateFullName } from "@/lib/validation";
+import { isAdminSetupRequired } from "@/lib/admin-setup";
+import { validateEmail, validateFullName } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    await ensureBootstrap();
+    if (await isAdminSetupRequired()) {
+      return NextResponse.json(
+        { error: "Initial admin setup must be completed before creating customer accounts." },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     const nameCheck = validateFullName(typeof body?.name === "string" ? body.name : "");
@@ -16,13 +22,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: nameCheck.error }, { status: 400 });
     }
 
-    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const emailCheck = validateEmail(typeof body?.email === "string" ? body.email : "");
+    if (!emailCheck.valid) {
+      return NextResponse.json({ error: emailCheck.error }, { status: 400 });
+    }
+
+    const email = emailCheck.value;
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
-
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
-    }
 
     if (password.length < 6) {
       return NextResponse.json(

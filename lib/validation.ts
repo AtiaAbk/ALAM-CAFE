@@ -9,6 +9,14 @@ export function validateFullName(name: string): { valid: boolean; value: string;
   return { valid: true, value };
 }
 
+export function validateEmail(email: string): { valid: boolean; value: string; error?: string } {
+  const value = email.trim().toLowerCase();
+  if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || value.length > 254) {
+    return { valid: false, value, error: "Please enter a valid email address." };
+  }
+  return { valid: true, value };
+}
+
 export function validateAlamId(alamId: string): { valid: boolean; value: string; error?: string } {
   const value = alamId.trim();
   if (!/^[A-Za-z0-9]{4,30}$/.test(value)) {

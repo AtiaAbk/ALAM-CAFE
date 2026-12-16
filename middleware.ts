@@ -52,7 +52,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Redirect logged-in users away from auth forms if desired? Allow viewing or redirect home
-  if ((pathname === "/login" || pathname === "/register") && session) {
+  if ((pathname === "/login" || pathname === "/register" || pathname === "/setup") && session) {
     return NextResponse.redirect(
       new URL(session.role === "ADMIN" ? "/admin/dashboard" : "/menu", request.url)
     );

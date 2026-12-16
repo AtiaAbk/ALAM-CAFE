@@ -104,16 +104,20 @@ const SCHEMA_STATEMENTS = [
     "size" INTEGER NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
+  `CREATE TABLE IF NOT EXISTS "_AppSecret" (
+    "id" INTEGER NOT NULL PRIMARY KEY,
+    "secret" TEXT NOT NULL
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email")`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "Rating_orderId_menuItemId_key" ON "Rating"("orderId", "menuItemId")`,
 ];
 
 export async function ensureD1Schema(db: D1Database): Promise<void> {
   const existing = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'UploadAsset'")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_AppSecret'")
     .first<{ name: string }>();
 
-  if (existing?.name === "UploadAsset") {
+  if (existing?.name === "_AppSecret") {
     return;
   }
 

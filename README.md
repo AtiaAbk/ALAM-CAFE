@@ -82,18 +82,14 @@ Open [http://localhost:3001](http://localhost:3001).
 1. **Push this repository to GitHub** (see `.gitignore` — `.env`, `.dev.vars`, local SQLite DBs, and build artifacts are excluded).
 2. **Connect to Cloudflare Workers Builds**:
    - Open [Cloudflare Dashboard](https://dash.cloudflare.com/) -> **Workers & Pages** -> **Create** -> **Import a repository**.
-   - Select your GitHub repository.
-   - Set **Build command**: `npm run build`
-   - Set **Deploy command**: `npx @vinext/cloudflare deploy`
-3. **Configure Secrets / Environment Variables** in your Worker's **Settings -> Variables and Secrets**:
-   - `AUTH_SECRET` (Secret — long random string)
-   - `ADMIN_EMAIL` (Variable or Secret — initial admin login email)
-   - `ADMIN_PASSWORD` (Secret — initial admin login password; change after first login in Admin Settings)
-   - `SEED_DEMO_CUSTOMER` (Optional — `"false"` recommended in production)
-4. **Provision & Migrate D1 / KV**:
-   - On first `npx @vinext/cloudflare deploy` (or `cf deploy`), Cloudflare provisions the `DB` D1 database (`alam-cafe-db`) and `UPLOADS_KV` KV namespace declared in `cloudflare.config.ts`.
-   - Record the provisioned `id` values in `cloudflare.config.ts` if prompted, and optionally run `npm run db:d1:migrate:remote` (the Worker also auto-initializes missing D1 tables on first request).
-5. **Customizing the Public URL**:
+   - Select your GitHub repository (Worker name: `alamcafe`).
+   - Set **Build command**: `npx cf build` (or `npm run build`)
+   - Set **Deploy command**: `npx cf deploy --prebuilt` (or `npx cf deploy`)
+3. **Provisioning & First-Time Admin Setup**:
+   - On deploy, Cloudflare provisions the `DB` D1 database (`alam-cafe-db`) and `UPLOADS_KV` KV namespace declared in `cloudflare.config.ts`.
+   - When the site goes live for the first time, open your Workers URL to complete the one-time **`/setup`** screen and configure your **Admin Email** and **Password**.
+   - You can also optionally set `AUTH_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` as **Secrets** in your Worker's **Settings -> Variables and Secrets**, and change your Admin Email or Password anytime under **`/admin/settings`**.
+4. **Customizing the Public URL**:
    - Under **Workers & Pages -> Settings -> Domains & Routes**, attach a custom domain or configure your account's `workers.dev` subdomain.
 
 ---

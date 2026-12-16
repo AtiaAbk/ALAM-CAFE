@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "alam-cafe",
+    name: "alamcafe",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-16",
     compatibilityFlags: ["nodejs_compat"],
@@ -26,9 +26,6 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "alam-cafe-db" }),
       UPLOADS_KV: bindings.kv(),
-      AUTH_SECRET: bindings.secret(),
-      ADMIN_EMAIL: bindings.secret(),
-      ADMIN_PASSWORD: bindings.secret(),
     },
   }),
 });
