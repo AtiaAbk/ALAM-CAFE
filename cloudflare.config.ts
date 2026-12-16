@@ -25,7 +25,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "alam-cafe-db" }),
-      UPLOADS_KV: bindings.kv(),
+      UPLOADS_KV: bindings.kv({ id: "72897c41b13c431baf65e9a722d71cce" }),
     },
   }),
 });
