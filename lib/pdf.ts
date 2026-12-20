@@ -369,7 +369,7 @@ export async function buildActivityReportPdf(
     isSingleOrder = false,
   } = options;
 
-  const safeCafeName = sanitizeForPdf(cafeName) || "Institute Cafe";
+  const safeCafeName = sanitizeForPdf(cafeName) || "ALAM Cafe";
   const safeGeneratedBy = sanitizeForPdf(generatedBy) || "Cafe Admin";
   const safeDateRange = sanitizeForPdf(dateRangeLabel) || "All Dates";
   const generatedAtStr = formatTimestampToSecond(new Date());

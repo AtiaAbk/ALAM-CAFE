@@ -9,7 +9,7 @@ import { ensureBootstrap } from "@/lib/bootstrap";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Institute Cafe",
+  title: "ALAM Cafe",
   description: "Full-stack campus cafe ordering and management platform",
 };
 

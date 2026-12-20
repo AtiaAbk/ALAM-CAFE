@@ -15,7 +15,7 @@ describe("API Security & Integration Tests", () => {
     assert.equal(homeRes.status, 200);
     assert.equal(homeRes.headers.get("x-content-type-options"), "nosniff");
     const html = await homeRes.text();
-    assert.match(html, /Institute Cafe/);
+    assert.match(html, /ALAM Cafe/);
     assert.match(html, /\/images\/hero-reference-bg\.jpg/);
 
     for (const img of [

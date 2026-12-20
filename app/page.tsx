@@ -223,7 +223,7 @@ export default async function HomePage() {
     <div className="w-full">
       {/* 1. Reference-Matched Immersive Hero with aspect-locked stage */}
       <section
-        aria-label="Institute Cafe hero"
+        aria-label="ALAM Cafe hero"
         className="hero-section-scaled relative w-full overflow-hidden bg-[#2b1a10] min-h-[640px] sm:min-h-[680px]"
       >
         {/* Stage wrapper (aspect-locked 1600/830, centered horizontally, anchored to bottom).

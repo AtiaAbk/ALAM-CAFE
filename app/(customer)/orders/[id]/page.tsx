@@ -404,7 +404,7 @@ export default function CustomerOrderDetailPage() {
           <div>
             <h2 className="text-xl font-extrabold">Ready for pickup!</h2>
             <p className="text-sm text-emerald-50">
-              Your order is ready at the Institute Cafe counter. Present your ALAM ID (
+              Your order is ready at the ALAM Cafe counter. Present your ALAM ID (
               {order.alamIdSnapshot}) at pickup.
             </p>
           </div>

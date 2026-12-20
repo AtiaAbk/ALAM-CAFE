@@ -214,7 +214,7 @@ export function LoginForm() {
             )}
           </div>
           <h1 className="text-xl font-bold text-stone-900">
-            {view === "login" ? "Sign in to Institute Cafe" : "Reset Account Password"}
+            {view === "login" ? "Sign in to ALAM Cafe" : "Reset Account Password"}
           </h1>
           <p className="mt-1 text-sm text-stone-500">
             {view === "login"

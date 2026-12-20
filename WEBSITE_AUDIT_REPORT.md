@@ -1,4 +1,4 @@
-# Website Audit & Engineering Report — Institute Cafe (`ALAM-CAFE`)
+# Website Audit & Engineering Report — ALAM Cafe (`ALAM-CAFE`)
 
 **Audit Date:** 2026-12-20  
 **Git Branch:** `audit-remediation` (branched from `main`)  
@@ -32,7 +32,7 @@
 | Route | Method / Access | Verification Result |
 |---|---|---|
 | `/` | Browser | Redirects to `/login` when unauthenticated (HTTP 200). |
-| `/login` | Browser & HTTP | Renders `Sign in to Institute Cafe` form, password visibility toggle, forgot-password flow, and register link (HTTP 200). |
+| `/login` | Browser & HTTP | Renders `Sign in to ALAM Cafe` form, password visibility toggle, forgot-password flow, and register link (HTTP 200). |
 | `/register` | Browser | Registration form validated and created customer account, redirecting to `/menu` (HTTP 200 / API 201). |
 | `/menu` | Browser | Loaded 3 seeded categories and 6 items, responsive on `375x812` and `1366x768` with zero horizontal overflow. |
 | `/dashboard` | Browser | Rendered customer profile form, summary metrics, and refund QR uploader (HTTP 200). |

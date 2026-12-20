@@ -32,11 +32,11 @@ function parseFromHeader(fromRaw: string): { name: string; email: string } {
   const match = /^(.*)<([^>]+)>$/.exec(fromRaw.trim());
   if (match) {
     return {
-      name: match[1].trim().replace(/^["']|["']$/g, "") || "Institute Cafe",
+      name: match[1].trim().replace(/^["']|["']$/g, "") || "ALAM Cafe",
       email: match[2].trim(),
     };
   }
-  return { name: "Institute Cafe", email: fromRaw.trim() };
+  return { name: "ALAM Cafe", email: fromRaw.trim() };
 }
 
 async function sendViaEmailProvider(payload: SendEmailPayload): Promise<SendEmailResult> {
@@ -105,7 +105,7 @@ async function sendViaEmailProvider(payload: SendEmailPayload): Promise<SendEmai
   }
 
   // Resend
-  const from = creds.from || "Institute Cafe <onboarding@resend.dev>";
+  const from = creds.from || "ALAM Cafe <onboarding@resend.dev>";
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
