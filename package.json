@@ -9,6 +9,7 @@
     "start": "vite preview",
     "deploy": "vinext-cloudflare deploy",
     "lint": "vinext lint",
+    "test": "tsx --test tests/*.test.ts",
     "typecheck": "cf workers types && tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",

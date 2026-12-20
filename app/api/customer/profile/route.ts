@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
-import { deleteUploadedFile, uploadedFileExists } from "@/lib/uploads";
+import { deleteUploadedFile, extractUploadFilename, uploadedFileExists } from "@/lib/uploads";
 import { validateAlamId, validateFullName } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -92,7 +92,10 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
     const existing = await prisma.user.findUnique({
       where: { id: session.id },
       select: { id: true, name: true, email: true, role: true, refundQrPath: true },
@@ -149,7 +152,10 @@ export async function PATCH(request: NextRequest) {
         updates.refundQrPath = null;
       } else {
         if (nextQr !== existing.refundQrPath) {
-          const exists = await uploadedFileExists(nextQr);
+          const qrFilename = extractUploadFilename(nextQr);
+          const exists =
+            Boolean(qrFilename?.startsWith("refund_qr-")) &&
+            (await uploadedFileExists(nextQr));
           if (!exists) {
             return NextResponse.json(
               { error: "Uploaded refund QR image was not found. Please upload again." },

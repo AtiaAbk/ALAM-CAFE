@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { ORDER_STATUS } from "@/lib/constants";
-import { saveUploadedImage, uploadedFileExists } from "@/lib/uploads";
+import { extractUploadFilename, saveUploadedImage, uploadedFileExists } from "@/lib/uploads";
 import {
   validateAlamId,
   validateFullName,
@@ -89,7 +89,12 @@ export async function POST(request: NextRequest) {
         typeof localTimeVal === "string" ? localTimeVal : undefined;
 
       const itemsJson = String(formData.get("items") ?? "[]");
-      rawItems = JSON.parse(itemsJson);
+      try {
+        const parsedItems = JSON.parse(itemsJson);
+        rawItems = Array.isArray(parsedItems) ? parsedItems : [];
+      } catch {
+        return NextResponse.json({ error: "Invalid items payload." }, { status: 400 });
+      }
 
       const file = formData.get("screenshot");
       if (file instanceof File) {
@@ -104,7 +109,10 @@ export async function POST(request: NextRequest) {
           typeof existingPath === "string" ? existingPath.trim() : null;
       }
     } else {
-      const body = await request.json();
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== "object") {
+        return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+      }
       customerName = typeof body?.customerName === "string" ? body.customerName : "";
       alamId = typeof body?.alamId === "string" ? body.alamId : "";
       identityConfirmed = body?.identityConfirmed === true;
@@ -155,8 +163,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (customerNote && customerNote.length > 500) {
+      return NextResponse.json(
+        { error: "Order note must be 500 characters or fewer." },
+        { status: 400 }
+      );
+    }
+
     // 3. Payment screenshot validation (mandatory, must exist in upload storage)
-    const hasScreenshot = await uploadedFileExists(paymentScreenshotPath);
+    const screenshotFilename = extractUploadFilename(paymentScreenshotPath);
+    const hasScreenshot =
+      Boolean(screenshotFilename?.startsWith("payment-")) &&
+      (await uploadedFileExists(paymentScreenshotPath));
     if (!hasScreenshot) {
       return NextResponse.json(
         { error: "A valid payment screenshot upload is required before submitting." },
@@ -172,9 +190,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const sanitizedItems = rawItems.filter(
+      (i): i is IncomingOrderItem =>
+        Boolean(i) && typeof i === "object" && typeof i.menuItemId === "string" && i.menuItemId.length > 0
+    );
+    if (sanitizedItems.length !== rawItems.length) {
+      return NextResponse.json(
+        { error: "Each cart item must include a valid menuItemId." },
+        { status: 400 }
+      );
+    }
+
     const prisma = getPrisma();
 
-    const menuItemIds = [...new Set(rawItems.map((i) => i.menuItemId))];
+    const menuItemIds = [...new Set(sanitizedItems.map((i) => i.menuItemId))];
     const dbItems = await prisma.menuItem.findMany({
       where: { id: { in: menuItemIds } },
       include: { variants: true },
@@ -192,11 +221,11 @@ export async function POST(request: NextRequest) {
 
     let total = 0;
 
-    for (const reqItem of rawItems) {
+    for (const reqItem of sanitizedItems) {
       const qty = Number(reqItem?.quantity);
-      if (!Number.isInteger(qty) || qty < 1) {
+      if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
         return NextResponse.json(
-          { error: "Each item quantity must be at least 1." },
+          { error: "Each item quantity must be between 1 and 100." },
           { status: 400 }
         );
       }

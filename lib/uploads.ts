@@ -78,7 +78,8 @@ function getUploadsKv(): KVNamespace {
 
 export async function saveUploadedImage(
   file: File,
-  prefix = "img"
+  prefix = "img",
+  uploadedBy?: string
 ): Promise<{ ok: true; publicPath: string } | { ok: false; error: string }> {
   if (!file || typeof file.arrayBuffer !== "function") {
     return { ok: false, error: "No image file provided." };
@@ -125,6 +126,7 @@ export async function saveUploadedImage(
     metadata: {
       contentType: detected.mime,
       size: bytes.byteLength,
+      ...(uploadedBy ? { uploadedBy } : {}),
     },
   });
 
@@ -166,12 +168,12 @@ export async function uploadedFileExists(
 
 export async function readUploadedFile(
   publicPath: string | null | undefined
-): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+): Promise<{ bytes: Uint8Array; contentType: string; uploadedBy?: string } | null> {
   const filename = extractUploadFilename(publicPath);
   if (!filename) return null;
 
   const kv = getUploadsKv();
-  const result = await kv.getWithMetadata<{ contentType?: string }>(
+  const result = await kv.getWithMetadata<{ contentType?: string; uploadedBy?: string }>(
     filename,
     "arrayBuffer"
   );
@@ -187,6 +189,7 @@ export async function readUploadedFile(
   return {
     bytes: new Uint8Array(result.value),
     contentType,
+    uploadedBy: result.metadata?.uploadedBy,
   };
 }
 

@@ -10,7 +10,10 @@ export async function POST(request: NextRequest) {
   try {
     await ensureBootstrap();
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
 
     const nameCheck = validateFullName(typeof body?.name === "string" ? body.name : "");
     if (!nameCheck.valid) {
@@ -28,9 +31,16 @@ export async function POST(request: NextRequest) {
     const confirmPassword =
       typeof body?.confirmPassword === "string" ? body.confirmPassword : "";
 
-    if (password.length < 6) {
+    if (phone.length > 40) {
       return NextResponse.json(
-        { error: "Password must be at least 6 characters." },
+        { error: "Phone number must be 40 characters or fewer." },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6 || password.length > 128) {
+      return NextResponse.json(
+        { error: "Password must be between 6 and 128 characters." },
         { status: 400 }
       );
     }

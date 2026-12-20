@@ -14,7 +14,10 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   try {
     await ensureBootstrap();
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
 
     const emailCheck = validateEmail(typeof body?.email === "string" ? body.email : "");
     if (!emailCheck.valid) {
