@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { AppHeader } from "@/components/AppHeader";
+import { LayoutMain } from "@/components/LayoutMain";
 import { getSession, type SessionUser } from "@/lib/auth";
 import { getSettings, type CafeSettings } from "@/lib/settings";
 import { ensureBootstrap } from "@/lib/bootstrap";
@@ -65,6 +66,14 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900">
         <ToastProvider>
           <AppHeader
@@ -81,7 +90,7 @@ export default async function RootLayout({
             cafeName={settings.cafeName}
             refreshIntervalSec={settings.refreshIntervalSec}
           />
-          <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
+          <LayoutMain>{children}</LayoutMain>
         </ToastProvider>
       </body>
     </html>

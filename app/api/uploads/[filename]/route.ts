@@ -7,11 +7,6 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ filename: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  }
-
   const { filename } = await context.params;
   let decoded: string;
   try {
@@ -25,6 +20,12 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
+  const isPublicMenuAsset = safeName.startsWith("menu-");
+  const session = await getSession();
+  if (!isPublicMenuAsset && !session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
   const asset = await readUploadedFile(`/uploads/${safeName}`);
   if (!asset) {
     return new NextResponse("Not found", { status: 404 });
@@ -33,7 +34,7 @@ export async function GET(
   const isPrivateAsset =
     safeName.startsWith("payment-") || safeName.startsWith("refund_qr-");
 
-  if (isPrivateAsset && session.role !== "ADMIN") {
+  if (isPrivateAsset && session && session.role !== "ADMIN") {
     const isUploader = asset.uploadedBy === session.id;
     let isOwner = isUploader;
 

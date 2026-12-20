@@ -96,6 +96,7 @@ export function AppHeader({
   // Never clear currentUser on 5xx / 429 / network errors — only on explicit 401.
   useEffect(() => {
     if (user || isAuthPage) return;
+    if (pathname === "/" && !readCachedHeaderUser()) return;
 
     let cancelled = false;
     fetch("/api/auth/session", { cache: "no-store" })
@@ -189,23 +190,17 @@ export function AppHeader({
         : [];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+    <header className="sticky top-0 z-50 bg-[rgba(253,248,242,0.94)] backdrop-blur-md">
+      <div className="cafe-nav-inner mx-auto flex h-[70px] max-w-[1400px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3 lg:gap-6">
           <Link
-            href={
-              currentUser?.role === "ADMIN"
-                ? "/admin/dashboard"
-                : currentUser
-                  ? "/menu"
-                  : "/login"
-            }
-            className="flex min-w-0 items-center gap-2 font-bold text-stone-900"
+            href="/"
+            className="cafe-nav-brand-link flex min-w-0 shrink-0 items-center gap-2.5 text-[#2A1409] sm:gap-[14px]"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-700 text-white">
-              <Coffee className="h-4 w-4" />
+            <span className="cafe-nav-logo-box flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#D2600F] text-white sm:h-12 sm:w-12 sm:rounded-[12px]">
+              <Coffee className="cafe-nav-logo-icon h-5 w-5 sm:h-[26px] sm:w-[26px]" strokeWidth={1.9} />
             </span>
-            <span className="max-w-[125px] truncate text-sm tracking-tight sm:max-w-[200px] sm:text-base">
+            <span className="cafe-nav-brand-text max-w-[160px] truncate text-base font-semibold tracking-[-0.01em] text-[#2A1409] sm:max-w-[260px] sm:text-[22px] sm:leading-none">
               {cafeName}
             </span>
           </Link>
@@ -219,7 +214,7 @@ export function AppHeader({
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700/30 ${
                       active
                         ? "bg-amber-50 text-amber-800"
                         : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
@@ -266,7 +261,7 @@ export function AppHeader({
                 initialIntervalSec={refreshIntervalSec}
               />
 
-              <div className="hidden items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs sm:flex">
+              <div className="hidden items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs xl:flex">
                 <span className="max-w-32 truncate font-semibold text-stone-900">
                   {currentUser.name}
                 </span>
@@ -302,16 +297,16 @@ export function AppHeader({
               </button>
             </>
           ) : (
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="cafe-nav-guest-actions flex items-center gap-3 sm:gap-[25px]">
               <Link
                 href="/login"
-                className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100 sm:px-3"
+                className="cafe-nav-login rounded-lg px-1.5 py-1.5 text-sm font-medium text-[#2B1A10] transition-colors duration-200 hover:text-[#D2600F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D2600F]/30 sm:px-0 sm:text-[18px] sm:leading-none"
               >
                 Login
               </Link>
               <Link
                 href="/register"
-                className="rounded-lg bg-amber-700 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-amber-800 sm:px-3"
+                className="cafe-nav-register inline-flex h-9 items-center justify-center rounded-full bg-[#D2600F] px-4 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#b8520b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D2600F]/40 sm:h-[44px] sm:w-[110px] sm:px-0 sm:text-[18px] sm:leading-none"
               >
                 Register
               </Link>

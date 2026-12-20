@@ -10,6 +10,26 @@ function extractCookie(setCookieHeader: string | null): string | null {
 }
 
 describe("API Security & Integration Tests", () => {
+  it("renders the marketing home page and serves static hero/menu images", async () => {
+    const homeRes = await fetch(`${BASE_URL}/`);
+    assert.equal(homeRes.status, 200);
+    assert.equal(homeRes.headers.get("x-content-type-options"), "nosniff");
+    const html = await homeRes.text();
+    assert.match(html, /Institute Cafe/);
+    assert.match(html, /\/images\/hero-reference-bg\.jpg/);
+
+    for (const img of [
+      "/images/hero-reference-bg.jpg",
+      "/images/signature-latte.jpg",
+      "/images/artisan-bakery.jpg",
+      "/images/gourmet-meals.jpg",
+    ]) {
+      const imgRes = await fetch(`${BASE_URL}${img}`);
+      assert.equal(imgRes.status, 200, `Expected 200 for ${img}, got ${imgRes.status}`);
+      assert.match(imgRes.headers.get("content-type") ?? "", /^image\/(jpeg|png)/);
+    }
+  });
+
   it("returns defensive security headers on responses", async () => {
     const res = await fetch(`${BASE_URL}/login`, { redirect: "manual" });
     assert.equal(res.status, 200);

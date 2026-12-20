@@ -37,7 +37,9 @@ export default {
     if (
       env?.ASSETS &&
       (request.method === "GET" || request.method === "HEAD") &&
-      (url.pathname.startsWith("/_next/static/") || url.pathname === "/favicon.ico")
+      (url.pathname.startsWith("/_next/static/") ||
+        url.pathname.startsWith("/images/") ||
+        url.pathname === "/favicon.ico")
     ) {
       return applySecurityHeaders(await env.ASSETS.fetch(request));
     }
