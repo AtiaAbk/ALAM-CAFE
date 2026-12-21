@@ -75,7 +75,13 @@ export default async function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="flex min-h-screen flex-col overflow-x-hidden bg-[#FCF2E9] text-stone-900">
+      <body
+        className="flex min-h-screen flex-col overflow-x-hidden bg-[#FDF3EC] text-stone-900"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 65% 55% at 85% 18%, rgba(247, 212, 198, 0.48), transparent 68%), radial-gradient(ellipse 55% 55% at 15% 85%, rgba(246, 214, 202, 0.40), transparent 65%)",
+        }}
+      >
         <ToastProvider>
           <AppHeader
             user={

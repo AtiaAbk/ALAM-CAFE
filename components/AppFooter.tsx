@@ -19,18 +19,37 @@ export function AppFooter({
   const emailDisplay = cafeContact?.trim() || "hello@alamcafe.com";
 
   return (
-    <footer className="relative w-full overflow-hidden bg-[#FCF2E9] pt-6 pb-8 text-[#2B1A10] sm:pt-8 sm:pb-10">
-      {/* Blurred green plant corner — footer only */}
+    <footer
+      className="relative w-full overflow-hidden bg-[#FDF3EC] pt-8 pb-8 text-[#2B1A10] sm:pt-10 sm:pb-10"
+      style={{
+        backgroundImage:
+          "radial-gradient(ellipse 65% 80% at 88% 12%, rgba(247, 212, 198, 0.52), transparent 68%), radial-gradient(ellipse 55% 75% at 12% 88%, rgba(246, 214, 202, 0.45), transparent 65%)",
+      }}
+    >
+      {/* Blurred green plant corner — footer bottom-left only */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/images/footer-leaf.webp"
+        src="/images/footer-leaf-v2.webp"
         alt=""
         aria-hidden="true"
-        width={200}
-        height={183}
+        width={162}
+        height={137}
         loading="lazy"
         decoding="async"
-        className="pointer-events-none absolute bottom-0 left-0 z-0 h-auto w-[135px] select-none sm:w-[190px]"
+        className="pointer-events-none absolute bottom-0 left-0 z-0 h-auto w-[125px] select-none sm:w-[165px]"
+      />
+
+      {/* Subtle coffee beans & steam accent — footer top-right */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/cream-beans-accent.webp"
+        alt=""
+        aria-hidden="true"
+        width={324}
+        height={300}
+        loading="lazy"
+        decoding="async"
+        className="pointer-events-none absolute right-2 top-0 z-0 h-auto w-[120px] select-none opacity-80 sm:right-6 sm:w-[155px]"
       />
 
       <div className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">

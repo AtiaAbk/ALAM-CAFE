@@ -366,8 +366,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Below-the-fold sections on warm cream canvas with subtle top-right coffee-bean accent */}
-      <div className="relative w-full overflow-x-clip bg-[#FCF2E9]">
+      {/* Below-the-fold sections on warm blush-cream canvas with subtle top-right coffee-bean accent */}
+      <div
+        className="relative w-full overflow-x-clip bg-[#FDF3EC]"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse 65% 50% at 85% 15%, rgba(247, 212, 198, 0.46), transparent 68%), radial-gradient(ellipse 55% 50% at 12% 85%, rgba(246, 214, 202, 0.36), transparent 65%)",
+        }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/cream-beans-accent.webp"
