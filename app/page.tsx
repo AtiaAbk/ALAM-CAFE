@@ -366,8 +366,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Below-the-fold sections wrapped cleanly in max-w-7xl */}
-      <div className="mx-auto max-w-7xl space-y-12 px-4 py-12 sm:space-y-16 sm:px-6 sm:py-16 lg:space-y-20">
+      {/* Below-the-fold sections on warm cream canvas with subtle top-right coffee-bean accent */}
+      <div className="relative w-full overflow-x-clip bg-[#FCF2E9]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/cream-beans-accent.webp"
+          alt=""
+          aria-hidden="true"
+          width={324}
+          height={300}
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute right-0 top-0 z-0 h-auto w-[220px] select-none opacity-90 sm:w-[310px]"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl space-y-12 px-4 py-12 sm:space-y-16 sm:px-6 sm:py-16 lg:space-y-20">
         {/* 2. Featured Categories */}
         <ScrollReveal>
           <section aria-labelledby="collections-heading" className="space-y-6">
@@ -614,6 +626,7 @@ export default async function HomePage() {
             </div>
           </section>
         </ScrollReveal>
+        </div>
       </div>
     </div>
   );
