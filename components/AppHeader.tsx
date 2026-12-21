@@ -167,6 +167,13 @@ export function AppHeader({
     }
   };
 
+  const guestLinks = [
+    { href: "/", label: "Home" },
+    { href: "/#collections-heading", label: "Categories" },
+    { href: "/#featured-menu", label: "Featured" },
+    { href: "/#pickup-flow-heading", label: "How It Works" },
+  ];
+
   const customerLinks = [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/menu", label: "Menu" },
@@ -187,7 +194,7 @@ export function AppHeader({
       ? adminLinks
       : currentUser
         ? customerLinks
-        : [];
+        : guestLinks;
 
   return (
     <header className="sticky top-0 z-50 bg-[rgba(253,248,242,0.94)] backdrop-blur-md">
@@ -208,8 +215,12 @@ export function AppHeader({
           {links.length > 0 ? (
             <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
               {links.map((link) => {
+                const isHashLink = link.href.includes("#");
                 const active =
-                  pathname === link.href || pathname.startsWith(`${link.href}/`);
+                  !isHashLink &&
+                  (link.href === "/"
+                    ? pathname === "/"
+                    : pathname === link.href || pathname.startsWith(`${link.href}/`));
                 return (
                   <Link
                     key={link.href}
@@ -310,29 +321,44 @@ export function AppHeader({
               >
                 Register
               </Link>
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                className="flex h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 text-xs font-medium text-stone-700 lg:hidden"
+                aria-label="Toggle navigation menu"
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
+              </button>
             </div>
           )}
         </div>
       </div>
 
-      {currentUser && mobileOpen ? (
+      {mobileOpen ? (
         <nav className="border-t border-stone-200 bg-white px-4 py-3 shadow-md lg:hidden">
-          <div className="mb-2.5 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
-            <span className="truncate font-semibold text-stone-900">{currentUser.name}</span>
-            <span
-              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                currentUser.role === "ADMIN"
-                  ? "bg-amber-200/80 text-amber-900"
-                  : "bg-stone-200 text-stone-700"
-              }`}
-            >
-              {currentUser.role}
-            </span>
-          </div>
+          {currentUser ? (
+            <div className="mb-2.5 flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs">
+              <span className="truncate font-semibold text-stone-900">{currentUser.name}</span>
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                  currentUser.role === "ADMIN"
+                    ? "bg-amber-200/80 text-amber-900"
+                    : "bg-stone-200 text-stone-700"
+                }`}
+              >
+                {currentUser.role}
+              </span>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1">
             {links.map((link) => {
+              const isHashLink = link.href.includes("#");
               const active =
-                pathname === link.href || pathname.startsWith(`${link.href}/`);
+                !isHashLink &&
+                (link.href === "/"
+                  ? pathname === "/"
+                  : pathname === link.href || pathname.startsWith(`${link.href}/`));
               return (
                 <Link
                   key={link.href}
@@ -348,14 +374,16 @@ export function AppHeader({
                 </Link>
               );
             })}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="mt-1 flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2.5 text-left text-sm font-medium text-red-700 hover:bg-red-50 sm:hidden"
-            >
-              <LogOut className="h-4 w-4" />
-              Logout
-            </button>
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-1 flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2.5 text-left text-sm font-medium text-red-700 hover:bg-red-50 sm:hidden"
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </button>
+            ) : null}
           </div>
         </nav>
       ) : null}

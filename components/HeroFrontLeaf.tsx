@@ -9,6 +9,10 @@ export function HeroFrontLeaf() {
       src="/assets/hero-leaf-front.webp"
       alt=""
       aria-hidden="true"
+      width={900}
+      height={1123}
+      decoding="async"
+      fetchPriority="high"
       onError={(e) => {
         e.currentTarget.style.opacity = "0";
       }}

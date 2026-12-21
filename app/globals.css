@@ -115,11 +115,12 @@ body {
 /* Front leaf placeholder layer: highest z-index in hero (above card, content, and navbar) */
 .hero-front-leaf-layer {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  z-index: 60;
-  width: 112px;
-  height: auto;
+  left: -19%;
+  bottom: -7%;
+  z-index: 20;
+  height: 108%;
+  width: auto;
+  max-width: none;
   pointer-events: none;
 }
 
@@ -137,6 +138,21 @@ body {
   box-shadow:
     0 20px 60px rgba(90, 50, 20, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease,
+    background 0.35s ease;
+}
+
+.hero-glass-panel:hover {
+  transform: translateY(-3px);
+  background: linear-gradient(135deg, rgba(255, 252, 248, 0.72), rgba(255, 247, 238, 0.58));
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 26px 70px rgba(90, 50, 20, 0.24),
+    0 0 0 1px rgba(210, 96, 15, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 /* Mobile (<600px) readability floors & bottom clearance for cup/croissant */
@@ -340,7 +356,10 @@ body {
   }
 
   .hero-front-leaf-layer {
-    width: clamp(130px, 18vw, 195px);
+    height: 108%;
+    width: auto;
+    left: -19%;
+    bottom: -7%;
   }
 }
 
@@ -435,9 +454,10 @@ body {
 .hero-glass-panel {
     width: calc(698 * var(--s));
     max-width: none;
-    margin-left: calc(-1 * var(--s));
+    margin-left: calc(165 * var(--s));
     border-radius: calc(40 * var(--s));
     padding: calc(34 * var(--s)) calc(53 * var(--s)) calc(27 * var(--s)) calc(66 * var(--s));
+    zoom: 0.86;
     box-shadow:
       0 calc(20 * var(--s)) calc(60 * var(--s)) rgba(90, 50, 20, 0.18),
       inset 0 1px 0 rgba(255, 255, 255, 0.6);
@@ -563,7 +583,10 @@ body {
   }
 
   .hero-front-leaf-layer {
-    width: calc(235 * var(--s));
+    height: 108%;
+    width: auto;
+    left: -19%;
+    bottom: -7%;
   }
 }
 

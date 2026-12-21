@@ -358,8 +358,12 @@ export default async function HomePage() {
             </div>
           </div>
         </div>
-        {/* Layer 5: Front leaf placeholder above glass card & navbar (z-60, pointer-events: none) */}
-        <HeroFrontLeaf />
+        {/* Layer 5: Front leaf locked 1:1 to hero stage, in front of glass card (z-10) and behind navbar (z-50) */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+          <div className="hero-stage-scene">
+            <HeroFrontLeaf />
+          </div>
+        </div>
       </section>
 
       {/* Below-the-fold sections wrapped cleanly in max-w-7xl */}
@@ -431,9 +435,7 @@ export default async function HomePage() {
                 </Link>
               ))}
             </div>
-            {/* Layer 5: Front leaf placeholder above glass card & navbar (z-60, pointer-events: none) */}
-        <HeroFrontLeaf />
-      </section>
+          </section>
         </ScrollReveal>
 
         {/* 3. Featured Products (with real variant selection & Add to Cart) */}
@@ -463,9 +465,7 @@ export default async function HomePage() {
                 viewerRole={viewerRole}
                 isBlacklisted={Boolean(session?.isBlacklisted)}
               />
-              {/* Layer 5: Front leaf placeholder above glass card & navbar (z-60, pointer-events: none) */}
-        <HeroFrontLeaf />
-      </section>
+            </section>
           </ScrollReveal>
         ) : null}
 
@@ -566,9 +566,7 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
-            {/* Layer 5: Front leaf placeholder above glass card & navbar (z-60, pointer-events: none) */}
-        <HeroFrontLeaf />
-      </section>
+          </section>
         </ScrollReveal>
 
         {/* 5. Footer CTA Banner */}
@@ -614,9 +612,7 @@ export default async function HomePage() {
                 ) : null}
               </div>
             </div>
-            {/* Layer 5: Front leaf placeholder above glass card & navbar (z-60, pointer-events: none) */}
-        <HeroFrontLeaf />
-      </section>
+          </section>
         </ScrollReveal>
       </div>
     </div>
