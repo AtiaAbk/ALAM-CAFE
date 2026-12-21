@@ -397,10 +397,9 @@ export default async function HomePage() {
               </div>
               <Link
                 href={viewerRole === "GUEST" ? "/register" : "/menu"}
-                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 transition-colors hover:text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700/30"
+                className="inline-flex items-center justify-center rounded-full bg-[#D2600F] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors duration-200 hover:bg-[#b8520b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D2600F]/40"
               >
-                <span>{viewerRole === "GUEST" ? "Create account to order" : "View full menu"}</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                {viewerRole === "GUEST" ? "Create account to order" : "View full menu"}
               </Link>
             </div>
 
