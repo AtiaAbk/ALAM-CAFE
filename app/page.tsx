@@ -366,26 +366,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Below-the-fold sections on warm blush-cream canvas with subtle top-right coffee-bean accent */}
-      <div
-        className="relative w-full overflow-x-clip bg-[#FDF3EC]"
-        style={{
-          backgroundImage:
-            "radial-gradient(ellipse 65% 50% at 85% 15%, rgba(247, 212, 198, 0.46), transparent 68%), radial-gradient(ellipse 55% 50% at 12% 85%, rgba(246, 214, 202, 0.36), transparent 65%)",
-        }}
-      >
+      {/* Below-the-fold sections on seamless warm cream canvas with peachy-cream swirl & coffee beans */}
+      <div className="relative w-full overflow-x-clip bg-[#FAF2E9]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/cream-beans-accent.webp"
+          src="/images/cream-swirl-beans-v3.webp"
           alt=""
           aria-hidden="true"
-          width={324}
-          height={300}
+          width={328}
+          height={315}
           loading="lazy"
           decoding="async"
-          className="pointer-events-none absolute right-0 top-0 z-0 h-auto w-[220px] select-none opacity-90 sm:w-[310px]"
+          className="pointer-events-none absolute right-0 top-0 z-0 h-auto w-[230px] select-none mix-blend-multiply sm:w-[330px]"
         />
-        <div className="relative z-10 mx-auto max-w-7xl space-y-12 px-4 py-12 sm:space-y-16 sm:px-6 sm:py-16 lg:space-y-20">
+        <div className="relative z-10 mx-auto max-w-7xl space-y-12 px-4 pt-12 pb-4 sm:space-y-16 sm:px-6 sm:pt-16 sm:pb-6 lg:space-y-20">
         {/* 2. Featured Categories */}
         <ScrollReveal>
           <section aria-labelledby="collections-heading" className="space-y-6">

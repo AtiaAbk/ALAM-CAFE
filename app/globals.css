@@ -2,7 +2,7 @@
 
 :root {
   --s: max(0.69px, calc(100vw / 1600));
-  --bg-page: #fafaf9;
+  --bg-page: #faf2e9;
   --bg-card: #ffffff;
   --text-primary: #1c1917;
   --text-secondary: #57534e;
