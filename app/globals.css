@@ -127,7 +127,9 @@ body {
 .hero-subtext {
   font-family: "Times New Roman", Times, Georgia, serif;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(42, 20, 9, 0.25);
+  text-shadow:
+    0 1px 2px rgba(42, 20, 9, 0.72),
+    0 2px 8px rgba(42, 20, 9, 0.48);
 }
 
 .hero-glass-panel {
@@ -164,7 +166,9 @@ body {
   .hero-subtext {
   font-family: "Times New Roman", Times, Georgia, serif;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(42, 20, 9, 0.25);
+  text-shadow:
+    0 1px 2px rgba(42, 20, 9, 0.72),
+    0 2px 8px rgba(42, 20, 9, 0.48);
 }
 
 .hero-glass-panel {
@@ -255,7 +259,9 @@ body {
   .hero-subtext {
   font-family: "Times New Roman", Times, Georgia, serif;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(42, 20, 9, 0.25);
+  text-shadow:
+    0 1px 2px rgba(42, 20, 9, 0.72),
+    0 2px 8px rgba(42, 20, 9, 0.48);
 }
 
 .hero-glass-panel {
@@ -448,7 +454,9 @@ body {
   .hero-subtext {
   font-family: "Times New Roman", Times, Georgia, serif;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(42, 20, 9, 0.25);
+  text-shadow:
+    0 1px 2px rgba(42, 20, 9, 0.72),
+    0 2px 8px rgba(42, 20, 9, 0.48);
 }
 
 .hero-glass-panel {
