@@ -70,8 +70,8 @@ export const ALLOWED_ADMIN_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  cafeName: "Institute Cafe",
-  cafeContact: "cafe@institute.edu",
+  cafeName: "ALAM Cafe",
+  cafeContact: "hello@alamcafe.com",
   pickupHoursStart: "08:00",
   pickupHoursEnd: "21:20",
   cafeOpen: "true",

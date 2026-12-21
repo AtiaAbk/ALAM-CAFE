@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { AppHeader } from "@/components/AppHeader";
+import { AppFooter } from "@/components/AppFooter";
+import { LayoutMain } from "@/components/LayoutMain";
 import { getSession, type SessionUser } from "@/lib/auth";
 import { getSettings, type CafeSettings } from "@/lib/settings";
 import { ensureBootstrap } from "@/lib/bootstrap";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Institute Cafe",
+  title: "ALAM Cafe",
   description: "Full-stack campus cafe ordering and management platform",
 };
 
@@ -65,7 +67,15 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="min-h-screen overflow-x-hidden bg-stone-50 text-stone-900">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF2E9] text-stone-900">
         <ToastProvider>
           <AppHeader
             user={
@@ -81,7 +91,15 @@ export default async function RootLayout({
             cafeName={settings.cafeName}
             refreshIntervalSec={settings.refreshIntervalSec}
           />
-          <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
+          <div className="flex-1">
+            <LayoutMain>{children}</LayoutMain>
+          </div>
+          <AppFooter
+            cafeName={settings.cafeName}
+            cafeContact={settings.cafeContact}
+            pickupHoursStart={settings.pickupHoursStart}
+            pickupHoursEnd={settings.pickupHoursEnd}
+          />
         </ToastProvider>
       </body>
     </html>

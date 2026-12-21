@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CUSTOMER_CANCEL_WINDOW_MS, ORDER_STATUS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
-import { deleteUploadedFile, uploadedFileExists } from "@/lib/uploads";
+import { deleteUploadedFile, extractUploadFilename, uploadedFileExists } from "@/lib/uploads";
 import { validatePickupTimeWithinHours } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -80,7 +80,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
     const action = typeof body?.action === "string" ? body.action : "";
     const settings = await getSettings();
 
@@ -96,7 +99,10 @@ export async function PATCH(
         typeof body?.paymentScreenshotPath === "string"
           ? body.paymentScreenshotPath.trim()
           : "";
-      const exists = await uploadedFileExists(nextPath);
+      const nextFilename = extractUploadFilename(nextPath);
+      const exists =
+        Boolean(nextFilename?.startsWith("payment-")) &&
+        (await uploadedFileExists(nextPath));
       if (!exists) {
         return NextResponse.json(
           { error: "Please upload a valid payment screenshot." },

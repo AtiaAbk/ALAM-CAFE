@@ -25,10 +25,12 @@ export default function ErrorPage({
         An unexpected error occurred while loading this page. Try refreshing or
         returning to the cafe portal.
       </p>
-      {error?.message ? (
+      {process.env.NODE_ENV !== "production" && error?.message ? (
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 font-mono text-xs text-red-800 break-words">
           {error.message}
         </p>
+      ) : error?.digest ? (
+        <p className="mt-3 text-xs text-stone-400">Reference: {error.digest}</p>
       ) : null}
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button

@@ -12,7 +12,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
     const orderId = typeof body?.orderId === "string" ? body.orderId : "";
     const menuItemId = typeof body?.menuItemId === "string" ? body.menuItemId : "";
     const stars = Number(body?.stars);
@@ -24,6 +27,13 @@ export async function POST(request: NextRequest) {
     if (!orderId || !menuItemId) {
       return NextResponse.json(
         { error: "orderId and menuItemId are required." },
+        { status: 400 }
+      );
+    }
+
+    if (reviewText && reviewText.length > 1000) {
+      return NextResponse.json(
+        { error: "Review text must be 1000 characters or fewer." },
         { status: 400 }
       );
     }

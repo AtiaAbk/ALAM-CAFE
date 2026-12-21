@@ -652,7 +652,7 @@ export default function AdminSettingsPage() {
                   markDirty();
                   setEmailFrom(e.target.value);
                 }}
-                placeholder="Institute Cafe <your-email@gmail.com>"
+                placeholder="ALAM Cafe <your-email@gmail.com>"
                 className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-sm outline-none focus:border-amber-700"
               />
             </div>

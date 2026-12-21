@@ -30,13 +30,11 @@ export async function POST(request: NextRequest) {
     });
 
     if (!user) {
-      return NextResponse.json(
-        {
-          error:
-            "No account found with this email address. Please check for typos or register first.",
-        },
-        { status: 404 }
-      );
+      return NextResponse.json({
+        ok: true,
+        message:
+          "If an account exists for that email, a 6-digit verification code has been sent. Check your inbox and spam folder.",
+      });
     }
 
     const creds = await getEmailCredentials();
@@ -108,16 +106,14 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      message: `A 6-digit verification code has been sent to ${user.email}. Check your inbox and spam folder.`,
+      message:
+        "If an account exists for that email, a 6-digit verification code has been sent. Check your inbox and spam folder.",
     });
   } catch (error) {
     console.error("Forgot password error:", error);
-    const detail = error instanceof Error ? error.message : "";
     return NextResponse.json(
       {
-        error: detail
-          ? `Unable to send password reset email: ${detail}`
-          : "Unable to process password reset request right now.",
+        error: "Unable to process password reset request right now.",
       },
       { status: 500 }
     );

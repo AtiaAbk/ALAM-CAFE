@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please select an image file." }, { status: 400 });
     }
 
-    const result = await saveUploadedImage(file, purpose);
+    const result = await saveUploadedImage(file, purpose, session.id);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

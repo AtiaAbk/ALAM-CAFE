@@ -56,7 +56,7 @@ export default function RegisterPage() {
         return;
       }
 
-      addToast("Account created! Welcome to Institute Cafe.", "success");
+      addToast("Account created! Welcome to ALAM Cafe.", "success");
       window.location.assign("/menu");
     } catch {
       setError("Network error while registering.");

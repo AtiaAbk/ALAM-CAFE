@@ -1,4 +1,4 @@
-# Institute Cafe Ordering Web App
+# ALAM Cafe Ordering Web App
 
 A full-stack campus cafe ordering and operations platform built with Next.js App Router on **vinext**, **Cloudflare Workers**, TypeScript, Tailwind CSS, Prisma + **Cloudflare D1**, and **Cloudflare Workers KV**.
 

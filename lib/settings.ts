@@ -136,7 +136,7 @@ export async function getEmailCredentials(): Promise<EmailCredentials | null> {
   const from =
     envFrom ||
     settingFrom ||
-    (provider === "resend" ? "Institute Cafe <onboarding@resend.dev>" : "");
+    (provider === "resend" ? "ALAM Cafe <onboarding@resend.dev>" : "");
 
   return { provider, apiKey, from };
 }
