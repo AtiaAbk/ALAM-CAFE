@@ -211,9 +211,11 @@ export function AppHeader({
               {cafeName}
             </span>
           </Link>
+        </div>
 
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-5">
           {links.length > 0 ? (
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+            <nav className="hidden shrink-0 items-center gap-1 whitespace-nowrap lg:flex" aria-label="Main navigation">
               {links.map((link) => {
                 const isHashLink = link.href.includes("#");
                 const active =
@@ -237,9 +239,6 @@ export function AppHeader({
               })}
             </nav>
           ) : null}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           {currentUser ? (
             <>
               {currentUser.role === "CUSTOMER" ? (
